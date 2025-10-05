@@ -129,7 +129,7 @@
    Inputs:
     - input1[inIdx].cmd and input2[inIdx].cmd: normalized input values. INPUT_MIN to INPUT_MAX
     - button1 and button2: digital input values. 0 or 1
-    - adc_buffer.l_tx2 and adc_buffer.l_rx2: unfiltered ADC values (you do not need them). 0 to 4095
+    - adc_buffer.breakPadel and adc_buffer.throttle: unfiltered ADC values (you do not need them). 0 to 4095
    Outputs:
     - cmdL and cmdR: normal driving INPUT_MIN to INPUT_MAX
 */

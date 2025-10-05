@@ -710,11 +710,11 @@ void readInputRaw(void) {
     #ifdef CONTROL_ADC
     if (inIdx == CONTROL_ADC) {
       #ifdef ADC_ALTERNATE_CONNECT
-        input1[inIdx].raw = adc_buffer.l_rx2;
-        input2[inIdx].raw = adc_buffer.l_tx2;
+        input1[inIdx].raw = adc_buffer.throttle;
+        input2[inIdx].raw = adc_buffer.breakPadel;
       #else
-        input1[inIdx].raw = adc_buffer.l_tx2;
-        input2[inIdx].raw = adc_buffer.l_rx2;
+        input1[inIdx].raw = adc_buffer.breakPadel;
+        input2[inIdx].raw = adc_buffer.throttle;
       #endif
     }
     #endif
@@ -806,12 +806,12 @@ void readInputRaw(void) {
 
     #ifdef VARIANT_TRANSPOTTER
       #ifdef GAMETRAK_CONNECTION_NORMAL
-        input1[inIdx].cmd = adc_buffer.l_rx2;
-        input2[inIdx].cmd = adc_buffer.l_tx2;
+        input1[inIdx].cmd = adc_buffer.throttle;
+        input2[inIdx].cmd = adc_buffer.breakPadel;
       #endif
       #ifdef GAMETRAK_CONNECTION_ALTERNATE
-        input1[inIdx].cmd = adc_buffer.l_tx2;
-        input2[inIdx].cmd = adc_buffer.l_rx2;
+        input1[inIdx].cmd = adc_buffer.breakPadel;
+        input2[inIdx].cmd = adc_buffer.throttle;
       #endif
     #endif
 }

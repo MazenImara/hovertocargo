@@ -93,6 +93,7 @@ void MX_GPIO_Init(void) {
   __HAL_RCC_GPIOB_CLK_ENABLE();
   __HAL_RCC_GPIOC_CLK_ENABLE();
 
+ /* ******** GPIO_MODE_INPUT ********** */
   GPIO_InitStruct.Mode  = GPIO_MODE_INPUT;
   GPIO_InitStruct.Pull  = GPIO_NOPULL;
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
@@ -118,13 +119,6 @@ void MX_GPIO_Init(void) {
   GPIO_InitStruct.Pull = GPIO_PULLUP;
   GPIO_InitStruct.Pin = CHARGER_PIN;
   HAL_GPIO_Init(CHARGER_PORT, &GPIO_InitStruct);
-
-  #if defined(SUPPORT_BUTTONS_LEFT) || defined(SUPPORT_BUTTONS_RIGHT)
-  GPIO_InitStruct.Pin = BUTTON1_PIN;
-  HAL_GPIO_Init(BUTTON1_PORT, &GPIO_InitStruct);
-  GPIO_InitStruct.Pin = BUTTON2_PIN;
-  HAL_GPIO_Init(BUTTON2_PORT, &GPIO_InitStruct);
-  #endif
   
 
   GPIO_InitStruct.Pull = GPIO_NOPULL;
@@ -132,7 +126,7 @@ void MX_GPIO_Init(void) {
   GPIO_InitStruct.Pin = PWOER_BTN_PIN;
   HAL_GPIO_Init(POWER_BTN_PORT, &GPIO_InitStruct);
 
-
+ /* ******** GPIO_MODE_OUTPUT_PP ********** */
   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
 
   GPIO_InitStruct.Pin = LED_PIN;
@@ -143,8 +137,16 @@ void MX_GPIO_Init(void) {
 
   GPIO_InitStruct.Pin = SELF_HOLD_PIN;
   HAL_GPIO_Init(SELF_HOLD_PORT, &GPIO_InitStruct);
+  
+    /*Configure GPIO pin : P */
+  GPIO_InitStruct.Pin = THROTTLE_PIN;
+  HAL_GPIO_Init(THROTTLE_PORT, &GPIO_InitStruct);
 
+      /*Configure GPIO pin : P */
+  GPIO_InitStruct.Pin = BREAKE_PIN;
+  HAL_GPIO_Init(BREAKE_PORT, &GPIO_InitStruct);
 
+  /* ******** GPIO_MODE_ANALOG ********** */
   GPIO_InitStruct.Mode = GPIO_MODE_ANALOG;
 
   GPIO_InitStruct.Pin = LEFT_DC_CUR_PIN;
@@ -168,14 +170,8 @@ void MX_GPIO_Init(void) {
   GPIO_InitStruct.Pin = DCLINK_PIN;
   HAL_GPIO_Init(DCLINK_PORT, &GPIO_InitStruct);
 
-  //Analog in
-  #if !defined(SUPPORT_BUTTONS_LEFT)
-  GPIO_InitStruct.Pin = GPIO_PIN_3;
-  HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
-  GPIO_InitStruct.Pin = GPIO_PIN_2;
-  HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
-  #endif
 
+  /* ******** GPIO_MODE_AF_PP ********** */
   GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
 
   GPIO_InitStruct.Pin = LEFT_TIM_UH_PIN;
@@ -425,12 +421,12 @@ void MX_ADC2_Init(void) {
   sConfig.Rank    = 3;
   HAL_ADC_ConfigChannel(&hadc2, &sConfig);
 
-  sConfig.Channel = ADC_CHANNEL_2;  // pa2 uart-l-tx
+  sConfig.Channel = THROTTLE_CHA;  // pa2 uart-l-tx
   sConfig.Rank    = 4;
   HAL_ADC_ConfigChannel(&hadc2, &sConfig);
 
   // sConfig.SamplingTime = ADC_SAMPLETIME_239CYCLES_5;   // Commented-out to make `uart-l-rx` ADC sample time the same as `uart-l-tx`
-  sConfig.Channel = ADC_CHANNEL_3;  // pa3 uart-l-rx
+  sConfig.Channel = BREAKE_CHA;  // pa3 uart-l-rx
   sConfig.Rank    = 5;
   HAL_ADC_ConfigChannel(&hadc2, &sConfig);
 

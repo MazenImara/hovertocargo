@@ -6,6 +6,14 @@
 #include "stm32f1xx_hal.h"
 #include "config.h"
 
+#define THROTTLE_PIN GPIO_PIN_2
+#define THROTTLE_PORT GPIOA
+#define THROTTLE_CHA ADC_CHANNEL_2
+
+#define BREAKE_PIN GPIO_PIN_5
+#define BREAKE_PORT GPIOA
+#define BREAKE_CHA ADC_CHANNEL_3
+
 #define LEFT_HALL_U_PIN GPIO_PIN_5
 #define LEFT_HALL_V_PIN GPIO_PIN_6
 #define LEFT_HALL_W_PIN GPIO_PIN_7
@@ -170,9 +178,9 @@ typedef struct {
   uint16_t rrB;
   uint16_t rrC;
   uint16_t batt1;
-  uint16_t l_tx2;
+  uint16_t breakPadel;
   uint16_t temp;
-  uint16_t l_rx2;
+  uint16_t throttle;
 } adc_buf_t;
 
 typedef enum {
