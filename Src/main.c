@@ -19,8 +19,7 @@ extern ADC_HandleTypeDef hadc2;
 extern volatile adc_buf_t adc_buffer;
 
 
-extern UART_HandleTypeDef huart2;
-extern UART_HandleTypeDef huart3;
+extern USART_HandleTypeDef husart3;
 
 volatile uint8_t uart_buf[200];
 
@@ -116,6 +115,7 @@ int main(void) {
   MX_ADC1_Init();
   MX_ADC2_Init();
   BLDC_Init();        // BLDC Controller Init
+  MX_USART3_Init();
 
   HAL_GPIO_WritePin(OFF_PORT, OFF_PIN, GPIO_PIN_SET);   // Activate Latch
   Input_Lim_Init();   // Input Limitations Init
@@ -128,8 +128,10 @@ int main(void) {
   HAL_GPIO_WritePin(LED_PORT, LED_PIN, GPIO_PIN_SET);
   
 
-
+  printf("***************** \r\n  \r\n \r\n \r\n");
+  printf("start main loop \r\n  \r\n \r\n \r\n");
   while(1){
-
+    printf("looping \r\n");
+    HAL_Delay(1000);
   }
 }
