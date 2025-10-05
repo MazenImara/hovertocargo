@@ -24,37 +24,6 @@
 #include <stdint.h>
 
 
-// Rx Structures USART
-#if defined(CONTROL_SERIAL_USART2) || defined(CONTROL_SERIAL_USART3)
-  #ifdef CONTROL_IBUS
-    typedef struct{
-      uint8_t  start;
-      uint8_t  type; 
-      uint8_t  channels[IBUS_NUM_CHANNELS*2];
-      uint8_t  checksuml;
-      uint8_t  checksumh;
-    } SerialCommand;
-  #else
-    typedef struct{
-      uint16_t  start;
-      int16_t   steer;
-      int16_t   speed;
-      uint16_t  checksum;
-    } SerialCommand;
-  #endif
-#endif
-#if defined(SIDEBOARD_SERIAL_USART2) || defined(SIDEBOARD_SERIAL_USART3)
-    typedef struct{
-      uint16_t  start;
-      int16_t   pitch;      // Angle
-      int16_t   dPitch;     // Angle derivative
-      int16_t   cmd1;       // RC Channel 1
-      int16_t   cmd2;       // RC Channel 2
-      uint16_t  sensors;    // RC Switches and Optical sideboard sensors
-      uint16_t  checksum;
-    } SerialSideboard;
-#endif
-
 // Input Structure
 typedef struct {
   int16_t   raw;    // raw input
@@ -71,7 +40,6 @@ typedef struct {
 void BLDC_Init(void);
 void Input_Lim_Init(void);
 void Input_Init(void);
-void UART_DisableRxErrors(UART_HandleTypeDef *huart);
 
 // General Functions
 void poweronMelody(void);
@@ -84,7 +52,6 @@ void adcCalibLim(void);
 void updateCurSpdLim(void);
 void standstillHold(void);
 void electricBrake(uint16_t speedBlend, uint8_t reverseDir);
-void cruiseControl(uint8_t button);
 int  checkInputType(int16_t min, int16_t mid, int16_t max);
 
 // Input Functions
@@ -92,21 +59,6 @@ void calcInputCmd(InputStruct *in, int16_t out_min, int16_t out_max);
 void readInputRaw(void);
 void handleTimeout(void);
 void readCommand(void);
-void usart2_rx_check(void);
-void usart3_rx_check(void);
-#if defined(DEBUG_SERIAL_USART2) || defined(DEBUG_SERIAL_USART3)
-void usart_process_debug(uint8_t *userCommand, uint32_t len);
-#endif
-#if defined(CONTROL_SERIAL_USART2) || defined(CONTROL_SERIAL_USART3)
-void usart_process_command(SerialCommand *command_in, SerialCommand *command_out, uint8_t usart_idx);
-#endif
-#if defined(SIDEBOARD_SERIAL_USART2) || defined(SIDEBOARD_SERIAL_USART3)
-void usart_process_sideboard(SerialSideboard *Sideboard_in, SerialSideboard *Sideboard_out, uint8_t usart_idx);
-#endif
-
-// Sideboard functions
-void sideboardLeds(uint8_t *leds);
-void sideboardSensors(uint8_t sensors);
 
 // Poweroff Functions
 void saveConfig(void);
@@ -133,6 +85,7 @@ void isTemperatureSafe(void);
 void isBatterySafe(void);
 void isError(void);
 void isUnactivity(void);
+void powerOn(void);
 
 
 

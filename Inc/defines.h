@@ -64,9 +64,6 @@
 #define RIGHT_TIM_WL_PIN GPIO_PIN_15
 #define RIGHT_TIM_WL_PORT GPIOB
 
-// #define LEFT_DC_CUR_ADC ADC1
-// #define LEFT_U_CUR_ADC ADC1
-// #define LEFT_V_CUR_ADC ADC1
 
 #define LEFT_DC_CUR_PIN GPIO_PIN_0
 #define LEFT_U_CUR_PIN GPIO_PIN_0
@@ -76,9 +73,6 @@
 #define LEFT_U_CUR_PORT GPIOA
 #define LEFT_V_CUR_PORT GPIOC
 
-// #define RIGHT_DC_CUR_ADC ADC2
-// #define RIGHT_U_CUR_ADC ADC2
-// #define RIGHT_V_CUR_ADC ADC2
 
 #define RIGHT_DC_CUR_PIN GPIO_PIN_1
 #define RIGHT_U_CUR_PIN GPIO_PIN_4
@@ -106,37 +100,6 @@
 #define CHARGER_PIN GPIO_PIN_12
 #define CHARGER_PORT GPIOA
 
-#if defined(CONTROL_PPM_LEFT)
-#define PPM_PIN GPIO_PIN_3
-#define PPM_PORT GPIOA
-#elif defined(CONTROL_PPM_RIGHT)
-#define PPM_PIN GPIO_PIN_11
-#define PPM_PORT GPIOB
-#endif
-
-#if defined(CONTROL_PWM_LEFT)
-#define PWM_PIN_CH1 GPIO_PIN_2
-#define PWM_PORT_CH1 GPIOA
-#define PWM_PIN_CH2 GPIO_PIN_3
-#define PWM_PORT_CH2 GPIOA
-#elif defined(CONTROL_PWM_RIGHT)
-#define PWM_PIN_CH1 GPIO_PIN_10
-#define PWM_PORT_CH1 GPIOB
-#define PWM_PIN_CH2 GPIO_PIN_11
-#define PWM_PORT_CH2 GPIOB
-#endif
-
-#if defined(SUPPORT_BUTTONS_LEFT)
-#define BUTTON1_PIN GPIO_PIN_2
-#define BUTTON1_PORT GPIOA
-#define BUTTON2_PIN GPIO_PIN_3
-#define BUTTON2_PORT GPIOA
-#elif defined(SUPPORT_BUTTONS_RIGHT)
-#define BUTTON1_PIN GPIO_PIN_10
-#define BUTTON1_PORT GPIOB
-#define BUTTON2_PIN GPIO_PIN_11
-#define BUTTON2_PORT GPIOB
-#endif
 
 #define DELAY_TIM_FREQUENCY_US 1000000
 
@@ -164,9 +127,7 @@
 #define ARRAY_LEN(x) (uint32_t)(sizeof(x) / sizeof(*(x)))
 #define MAP(x, in_min, in_max, out_min, out_max) (((((x) - (in_min)) * ((out_max) - (out_min))) / ((in_max) - (in_min))) + (out_min))
 
-#if defined(PRINTF_FLOAT_SUPPORT) && (defined(DEBUG_SERIAL_USART2) || defined(DEBUG_SERIAL_USART3)) && defined(__GNUC__)
-asm(".global _printf_float"); // this is the magic trick for printf to support float. Warning: It will increase code considerably! Better to avoid!
-#endif
+
 
 typedef struct
 {
@@ -191,13 +152,8 @@ typedef enum
 } nunchuk_state;
 
 // Define I2C, Nunchuk, PPM, PWM functions
-void I2C_Init(void);
-nunchuk_state Nunchuk_Read(void);
-void PPM_Init(void);
-void PPM_ISR_Callback(void);
-void PWM_Init(void);
-void PWM_ISR_CH1_Callback(void);
-void PWM_ISR_CH2_Callback(void);
+
+
 
 // Sideboard definitions
 #define LED1_SET (0x01)
@@ -208,11 +164,5 @@ void PWM_ISR_CH2_Callback(void);
 #define SENSOR1_SET (0x01)
 #define SENSOR2_SET (0x02)
 #define SENSOR_MPU (0x04)
-
-// RC iBUS switch definitions. Flysky FS-i6S has [SWA, SWB, SWC, SWD] = [2, 3, 3, 2] positions switch
-#define SWA_SET (0x0100) //  0000 0001 0000 0000
-#define SWB_SET (0x0600) //  0000 0110 0000 0000
-#define SWC_SET (0x1800) //  0001 1000 0000 0000
-#define SWD_SET (0x2000) //  0010 0000 0000 0000
 
 #endif // DEFINES_H

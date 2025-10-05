@@ -23,7 +23,7 @@
 
 #include "stm32f1xx_hal.h"
 
-#if defined(DEBUG_SERIAL_PROTOCOL)
+
 
 enum types {UINT8_T,UINT16_T,UINT32_T,INT8_T,INT16_T,INT32_T,INT,FLOAT};
 #define typename(x) _Generic((x), \
@@ -109,5 +109,5 @@ struct parameter_entry_struct {
   const char *help;
 };
 
-#endif  // DEBUG_SERIAL_PROTOCOL
+
 #endif  // COMMS_H

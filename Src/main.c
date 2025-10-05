@@ -8,7 +8,6 @@
 #include "BLDC_controller.h" /* BLDC's header file */
 #include "rtwtypes.h"
 #include "comms.h"
-#include "power.h"
 
 //------------------------------------------------------------------------
 // Global variables set externally
@@ -79,10 +78,8 @@ MultipleTap MultipleTapBrake; // define multiple tap functionality for the Brake
 
 static uint16_t rate = RATE; // Adjustable rate to support multiple drive modes on startup
 
-#ifdef MULTI_MODE_DRIVE
 static uint8_t drive_mode;
 static uint16_t max_speed;
-#endif
 
 int main(void)
 {
