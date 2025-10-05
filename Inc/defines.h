@@ -10,7 +10,7 @@
 #define THROTTLE_PORT GPIOA
 #define THROTTLE_CHA ADC_CHANNEL_2
 
-#define BREAKE_PIN GPIO_PIN_5
+#define BREAKE_PIN GPIO_PIN_3
 #define BREAKE_PORT GPIOA
 #define BREAKE_CHA ADC_CHANNEL_3
 
@@ -100,7 +100,6 @@
 #define SELF_HOLD_PIN GPIO_PIN_5
 #define SELF_HOLD_PORT GPIOA
 
-
 #define PWOER_BTN_PIN GPIO_PIN_1
 #define POWER_BTN_PORT GPIOA
 
@@ -108,35 +107,35 @@
 #define CHARGER_PORT GPIOA
 
 #if defined(CONTROL_PPM_LEFT)
-#define PPM_PIN             GPIO_PIN_3
-#define PPM_PORT            GPIOA
+#define PPM_PIN GPIO_PIN_3
+#define PPM_PORT GPIOA
 #elif defined(CONTROL_PPM_RIGHT)
-#define PPM_PIN             GPIO_PIN_11
-#define PPM_PORT            GPIOB
+#define PPM_PIN GPIO_PIN_11
+#define PPM_PORT GPIOB
 #endif
 
 #if defined(CONTROL_PWM_LEFT)
-#define PWM_PIN_CH1         GPIO_PIN_2
-#define PWM_PORT_CH1        GPIOA
-#define PWM_PIN_CH2         GPIO_PIN_3
-#define PWM_PORT_CH2        GPIOA
+#define PWM_PIN_CH1 GPIO_PIN_2
+#define PWM_PORT_CH1 GPIOA
+#define PWM_PIN_CH2 GPIO_PIN_3
+#define PWM_PORT_CH2 GPIOA
 #elif defined(CONTROL_PWM_RIGHT)
-#define PWM_PIN_CH1         GPIO_PIN_10
-#define PWM_PORT_CH1        GPIOB
-#define PWM_PIN_CH2         GPIO_PIN_11
-#define PWM_PORT_CH2        GPIOB
+#define PWM_PIN_CH1 GPIO_PIN_10
+#define PWM_PORT_CH1 GPIOB
+#define PWM_PIN_CH2 GPIO_PIN_11
+#define PWM_PORT_CH2 GPIOB
 #endif
 
 #if defined(SUPPORT_BUTTONS_LEFT)
-#define BUTTON1_PIN         GPIO_PIN_2
-#define BUTTON1_PORT        GPIOA
-#define BUTTON2_PIN         GPIO_PIN_3
-#define BUTTON2_PORT        GPIOA
+#define BUTTON1_PIN GPIO_PIN_2
+#define BUTTON1_PORT GPIOA
+#define BUTTON2_PIN GPIO_PIN_3
+#define BUTTON2_PORT GPIOA
 #elif defined(SUPPORT_BUTTONS_RIGHT)
-#define BUTTON1_PIN         GPIO_PIN_10
-#define BUTTON1_PORT        GPIOB
-#define BUTTON2_PIN         GPIO_PIN_11
-#define BUTTON2_PORT        GPIOB
+#define BUTTON1_PIN GPIO_PIN_10
+#define BUTTON1_PORT GPIOB
+#define BUTTON2_PIN GPIO_PIN_11
+#define BUTTON2_PORT GPIOB
 #endif
 
 #define DELAY_TIM_FREQUENCY_US 1000000
@@ -152,8 +151,8 @@
 #define SAT(x, lowhigh) (((x) > (lowhigh)) ? (1.0f) : (((x) < (-lowhigh)) ? (-1.0f) : (0.0f)))
 #define SAT2(x, low, high) (((x) > (high)) ? (1.0f) : (((x) < (low)) ? (-1.0f) : (0.0f)))
 #define STEP(from, to, step) (((from) < (to)) ? (MIN((from) + (step), (to))) : (MAX((from) - (step), (to))))
-#define DEG(a) ((a)*M_PI / 180.0f)
-#define RAD(a) ((a)*180.0f / M_PI)
+#define DEG(a) ((a) * M_PI / 180.0f)
+#define RAD(a) ((a) * 180.0f / M_PI)
 #define SIGN(a) (((a) < 0) ? (-1) : (((a) > 0) ? (1) : (0)))
 #define CLAMP(x, low, high) (((x) > (high)) ? (high) : (((x) < (low)) ? (low) : (x)))
 #define IN_RANGE(x, low, high) (((x) >= (low)) && ((x) <= (high)))
@@ -166,13 +165,13 @@
 #define MAP(x, in_min, in_max, out_min, out_max) (((((x) - (in_min)) * ((out_max) - (out_min))) / ((in_max) - (in_min))) + (out_min))
 
 #if defined(PRINTF_FLOAT_SUPPORT) && (defined(DEBUG_SERIAL_USART2) || defined(DEBUG_SERIAL_USART3)) && defined(__GNUC__)
-    asm(".global _printf_float");     // this is the magic trick for printf to support float. Warning: It will increase code considerably! Better to avoid!
+asm(".global _printf_float"); // this is the magic trick for printf to support float. Warning: It will increase code considerably! Better to avoid!
 #endif
 
-
-typedef struct {
-  uint16_t dcr; 
-  uint16_t dcl; 
+typedef struct
+{
+  uint16_t dcr;
+  uint16_t dcl;
   uint16_t rlA;
   uint16_t rlB;
   uint16_t rrB;
@@ -183,7 +182,8 @@ typedef struct {
   uint16_t throttle;
 } adc_buf_t;
 
-typedef enum {
+typedef enum
+{
   NUNCHUK_CONNECTING,
   NUNCHUK_DISCONNECTED,
   NUNCHUK_RECONNECTING,
@@ -200,20 +200,19 @@ void PWM_ISR_CH1_Callback(void);
 void PWM_ISR_CH2_Callback(void);
 
 // Sideboard definitions
-#define LED1_SET            (0x01)
-#define LED2_SET            (0x02)
-#define LED3_SET            (0x04)
-#define LED4_SET            (0x08)
-#define LED5_SET            (0x10)
-#define SENSOR1_SET         (0x01)
-#define SENSOR2_SET         (0x02)
-#define SENSOR_MPU          (0x04)
+#define LED1_SET (0x01)
+#define LED2_SET (0x02)
+#define LED3_SET (0x04)
+#define LED4_SET (0x08)
+#define LED5_SET (0x10)
+#define SENSOR1_SET (0x01)
+#define SENSOR2_SET (0x02)
+#define SENSOR_MPU (0x04)
 
 // RC iBUS switch definitions. Flysky FS-i6S has [SWA, SWB, SWC, SWD] = [2, 3, 3, 2] positions switch
-#define SWA_SET             (0x0100)   //  0000 0001 0000 0000
-#define SWB_SET             (0x0600)   //  0000 0110 0000 0000
-#define SWC_SET             (0x1800)   //  0001 1000 0000 0000
-#define SWD_SET             (0x2000)   //  0010 0000 0000 0000
+#define SWA_SET (0x0100) //  0000 0001 0000 0000
+#define SWB_SET (0x0600) //  0000 0110 0000 0000
+#define SWC_SET (0x1800) //  0001 1000 0000 0000
+#define SWD_SET (0x2000) //  0010 0000 0000 0000
 
 #endif // DEFINES_H
-

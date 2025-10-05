@@ -1,22 +1,3 @@
-/**
-  * This file is part of the hoverboard-firmware-hack project.
-  *
-  * Copyright (C) 2020-2021 Emanuel FERU <aerdronix@gmail.com>
-  *
-  * This program is free software: you can redistribute it and/or modify
-  * it under the terms of the GNU General Public License as published by
-  * the Free Software Foundation, either version 3 of the License, or
-  * (at your option) any later version.
-  *
-  * This program is distributed in the hope that it will be useful,
-  * but WITHOUT ANY WARRANTY; without even the implied warranty of
-  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-  * GNU General Public License for more details.
-  *
-  * You should have received a copy of the GNU General Public License
-  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
-*/
-
 // Includes
 #include <stdio.h>
 #include <stdlib.h> // for abs()
@@ -57,6 +38,12 @@ extern uint8_t nunchuk_data[6];
 extern volatile uint32_t timeoutCntGen; // global counter for general timeout counter
 extern volatile uint8_t  timeoutFlgGen; // global flag for general timeout counter
 extern volatile uint32_t main_loop_counter;
+
+extern int16_t cmdL; 
+extern int16_t cmdR;
+extern MultipleTap MultipleTapBrake;
+
+extern uint32_t inactivity_timeout_counter;
 
 #if defined(CONTROL_PPM_LEFT) || defined(CONTROL_PPM_RIGHT)
 extern volatile uint16_t ppm_captured_value[PPM_NUM_CHANNELS+1];
@@ -1431,12 +1418,35 @@ void poweroff(void) {
 }
 
 
-void poweroffPressCheck(void) {
-    if (HAL_GPIO_ReadPin(POWER_BTN_PORT, PWOER_BTN_PIN)) {
-      enable = 0;                                             // disable motors
-      while (HAL_GPIO_ReadPin(POWER_BTN_PORT, PWOER_BTN_PIN)) {}    // wait until button is released
-      poweroff();                                             // release power-latch
+void isPowerBtnPressed(void) {
+  if(HAL_GPIO_ReadPin(POWER_BTN_PORT, PWOER_BTN_PIN)) {
+    uint16_t cnt_press = 0;
+    while(HAL_GPIO_ReadPin(POWER_BTN_PORT, PWOER_BTN_PIN)) {
+      HAL_Delay(10);
+      if (cnt_press++ == 5 * 100) { beepShort(5); }
     }
+
+    if (cnt_press > 8) enable = 0;
+
+    if (cnt_press >= 5 * 100) {                         // Check if press is more than 5 sec
+      HAL_Delay(1000);
+      if (HAL_GPIO_ReadPin(POWER_BTN_PORT, PWOER_BTN_PIN)) {  // Double press: Adjust Max Current, Max Speed
+        while(HAL_GPIO_ReadPin(POWER_BTN_PORT, PWOER_BTN_PIN)) { HAL_Delay(10); }
+        beepLong(8);
+        updateCurSpdLim();
+        beepShort(5);
+      } else {                                          // Long press: Calibrate ADC Limits
+        #ifdef AUTO_CALIBRATION_ENA
+        beepLong(16); 
+        adcCalibLim();
+        beepShort(5);
+        #endif
+      }
+    } else if (cnt_press > 8) {                         // Short press: power off (80 ms debounce)
+      printf("Powering off, button has been pressed\r\n");
+      poweroff();
+    }
+  }
 }
 
 
@@ -1588,3 +1598,68 @@ void multipleTapDet(int16_t u, uint32_t timeNow, MultipleTap *x) {
 }
 
 
+
+int16_t getTemperature(void)
+{
+  int32_t board_temp_adcFixdt = adc_buffer.temp << 16;  // Fixed-point filter output initialized with current ADC converted to fixed-point
+  int16_t board_temp_adcFilt  = adc_buffer.temp;
+      // ####### CALC BOARD TEMPERATURE #######
+  filtLowPass32(adc_buffer.temp, TEMP_FILT_COEF, &board_temp_adcFixdt);
+  board_temp_adcFilt  = (int16_t)(board_temp_adcFixdt >> 16);  // convert fixed-point to integer
+  return (TEMP_CAL_HIGH_DEG_C - TEMP_CAL_LOW_DEG_C) * (board_temp_adcFilt - TEMP_CAL_LOW_ADC) / (TEMP_CAL_HIGH_ADC - TEMP_CAL_LOW_ADC) + TEMP_CAL_LOW_DEG_C;
+}
+
+void isTemperatureSafe(void)
+{
+  if (TEMP_POWEROFF_ENABLE && getTemperature() >= TEMP_POWEROFF && speedAvgAbs < 20){  // poweroff before mainboard burns OR low bat 3
+    printf("Powering off, temperature is too high\r\n");
+    poweroff();
+  }  
+}
+
+void isBatterySafe(void)
+{
+  if ( BAT_DEAD_ENABLE && batVoltage < BAT_DEAD && speedAvgAbs < 20){
+    printf("Powering off, battery voltage is too low\r\n");
+    poweroff();
+  }
+}
+
+void isError(void)
+{
+  if (rtY_Left.z_errCode || rtY_Right.z_errCode) {                                           // 1 beep (low pitch): Motor error, disable motors
+    enable = 0;
+    //beepCount(1, 24, 1);
+    //printf("Low pitch \r\n");
+  } else if (timeoutFlgADC) {                                                                       // 2 beeps (low pitch): ADC timeout
+    beepCount(2, 24, 1);
+  } else if (timeoutFlgSerial) {                                                                    // 3 beeps (low pitch): Serial timeout
+    beepCount(3, 24, 1);
+  } else if (timeoutFlgGen) {                                                                       // 4 beeps (low pitch): General timeout (PPM, PWM, Nunchuk)
+    beepCount(4, 24, 1);
+  } else if (TEMP_WARNING_ENABLE && getTemperature() >= TEMP_WARNING) {                             // 5 beeps (low pitch): Mainboard temperature warning
+    beepCount(5, 24, 1);
+  } else if (BAT_LVL1_ENABLE && batVoltage < BAT_LVL1) {                                            // 1 beep fast (medium pitch): Low bat 1
+    beepCount(0, 10, 6);
+  } else if (BAT_LVL2_ENABLE && batVoltage < BAT_LVL2) {                                            // 1 beep slow (medium pitch): Low bat 2
+    beepCount(0, 10, 30);
+  } else if (BEEPS_BACKWARD && (((cmdR < -50 || cmdL < -50) && speedAvg < 0) || MultipleTapBrake.b_multipleTap)) { // 1 beep fast (high pitch): Backward spinning motors
+    beepCount(0, 5, 1);
+    backwardDrive = 1;
+  } else {  // do not beep
+    beepCount(0, 0, 0);
+    backwardDrive = 0;
+  }
+}
+
+void isUnactivity(void)
+{
+  // ####### INACTIVITY TIMEOUT #######
+  if (abs(cmdL) > 50 || abs(cmdR) > 50) {
+    inactivity_timeout_counter = 0;
+  }
+  if (inactivity_timeout_counter > (INACTIVITY_TIMEOUT * 60 * 1000) / (DELAY_IN_MAIN_LOOP + 1)) {  // rest of main loop needs maybe 1ms
+    printf("Powering off, wheels were inactive for too long\r\n");
+    poweroff();
+  }  
+}

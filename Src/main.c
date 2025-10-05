@@ -18,8 +18,9 @@ extern TIM_HandleTypeDef htim_right;
 extern ADC_HandleTypeDef hadc1;
 extern ADC_HandleTypeDef hadc2;
 extern volatile adc_buf_t adc_buffer;
-
 extern USART_HandleTypeDef husart3;
+
+
 
 volatile uint8_t uart_buf[200];
 
@@ -59,7 +60,7 @@ uint8_t backwardDrive;
 extern volatile uint32_t buzzerTimer;
 volatile uint32_t main_loop_counter;
 int16_t batVoltageCalib;  // global variable for calibrated battery voltage
-int16_t board_temp_deg_c; // global variable for calibrated temperature in degrees Celsius
+int16_t temperature; // global variable for calibrated temperature in degrees Celsius
 int16_t left_dc_curr;     // global variable for Left DC Link current
 int16_t right_dc_curr;    // global variable for Right DC Link current
 int16_t dc_curr;          // global variable for Total DC Link current
@@ -69,12 +70,12 @@ int16_t cmdR;             // global variable for Right Command
 //------------------------------------------------------------------------
 // Local variables
 //------------------------------------------------------------------------
-
+  uint32_t printCounter = 0;
 static int16_t speed; // local variable for speed. -1000 to 1000
 
 static uint32_t buzzerTimer_prev = 0;
-static uint32_t inactivity_timeout_counter;
-static MultipleTap MultipleTapBrake; // define multiple tap functionality for the Brake pedal
+uint32_t inactivity_timeout_counter;
+MultipleTap MultipleTapBrake; // define multiple tap functionality for the Brake pedal
 
 static uint16_t rate = RATE; // Adjustable rate to support multiple drive modes on startup
 
@@ -114,37 +115,42 @@ int main(void)
   MX_ADC2_Init();
   BLDC_Init(); // BLDC Controller Init
   MX_USART3_Init();
-
   HAL_GPIO_WritePin(SELF_HOLD_PORT, SELF_HOLD_PIN, GPIO_PIN_SET); // Activate Latch
-  Input_Lim_Init();                                               // Input Limitations Init
-  Input_Init();                                                   // Input Init
-
+  Input_Lim_Init();                                              // Input Limitations Init
   HAL_ADC_Start(&hadc1);
   HAL_ADC_Start(&hadc2);
-
   powerOn();
 
-  printf("***************** \r\n  \r\n \r\n \r\n");
-  printf("start main loop \r\n  \r\n \r\n \r\n");
+
+
   while (1)
   {
-    HAL_Delay(100);
-    /*
-        printf("dcr: %d \r\n", adc_buffer.dcr);
-        printf("dcl: %d \r\n", adc_buffer.dcl);
-        printf("rlA: %d \r\n", adc_buffer.rlA);
-        printf("rlB: %d \r\n", adc_buffer.rlB);
-        printf("rrB: %d \r\n", adc_buffer.rrB);
-        printf("rrC: %d \r\n", adc_buffer.rrC);
-        printf("batt1: %d \r\n", adc_buffer.batt1);
-        printf("breakPadel: %d \r\n", adc_buffer.breakPadel);
-        printf("temp: %d \r\n", adc_buffer.temp);
-        printf("throttle: %d \r\n", adc_buffer.throttle);
-         */
+    printCounter ++;
+    if (printCounter > 1000000)
+    {
+      printCounter = 0;
+      printf("throttle : %d \r\n", adc_buffer.throttle);
+      printf("breakPadel : %d \r\n", adc_buffer.breakPadel);
+      printf("rtY_Left.z_errCode: %d \r\n", rtY_Left.z_errCode);
+      printf("rtY_Right.z_errCode : %d\r\n", rtY_Right.z_errCode);
+    }
+    
 
-    printf("breakPadel: %d \r\n", adc_buffer.breakPadel);
-    printf("throttle: %d \r\n", adc_buffer.throttle);
 
-    poweroffPressCheck();
+    if (buzzerTimer - buzzerTimer_prev > 16*DELAY_IN_MAIN_LOOP) {   // 1 ms = 16 ticks buzzerTimer
+      isPowerBtnPressed();
+
+      isTemperatureSafe();
+
+      isError();
+
+      isUnactivity();
+      
+      // set timers
+      inactivity_timeout_counter++;
+      inIdx_prev = inIdx;
+      buzzerTimer_prev = buzzerTimer;
+      main_loop_counter++;
+    }
   }
 }

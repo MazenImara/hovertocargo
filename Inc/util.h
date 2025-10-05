@@ -111,7 +111,7 @@ void sideboardSensors(uint8_t sensors);
 // Poweroff Functions
 void saveConfig(void);
 void poweroff(void);
-void poweroffPressCheck(void);
+void isPowerBtnPressed(void);
 
 // Filtering Functions
 void filtLowPass32(int32_t u, uint16_t coef, int32_t *y);
@@ -126,6 +126,16 @@ typedef struct {
   uint8_t   b_multipleTap;
 } MultipleTap;
 void multipleTapDet(int16_t u, uint32_t timeNow, MultipleTap *x);
+
+
+int16_t getTemperature(void);
+void isTemperatureSafe(void);
+void isBatterySafe(void);
+void isError(void);
+void isUnactivity(void);
+
+
+
 
 #endif
 

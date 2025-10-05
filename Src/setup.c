@@ -137,14 +137,6 @@ void MX_GPIO_Init(void) {
 
   GPIO_InitStruct.Pin = SELF_HOLD_PIN;
   HAL_GPIO_Init(SELF_HOLD_PORT, &GPIO_InitStruct);
-  
-    /*Configure GPIO pin : P */
-  GPIO_InitStruct.Pin = THROTTLE_PIN;
-  HAL_GPIO_Init(THROTTLE_PORT, &GPIO_InitStruct);
-
-      /*Configure GPIO pin : P */
-  GPIO_InitStruct.Pin = BREAKE_PIN;
-  HAL_GPIO_Init(BREAKE_PORT, &GPIO_InitStruct);
 
   /* ******** GPIO_MODE_ANALOG ********** */
   GPIO_InitStruct.Mode = GPIO_MODE_ANALOG;
@@ -169,6 +161,14 @@ void MX_GPIO_Init(void) {
 
   GPIO_InitStruct.Pin = DCLINK_PIN;
   HAL_GPIO_Init(DCLINK_PORT, &GPIO_InitStruct);
+  
+    /*Configure GPIO pin : P */
+  GPIO_InitStruct.Pin = THROTTLE_PIN;
+  HAL_GPIO_Init(THROTTLE_PORT, &GPIO_InitStruct);
+
+      /*Configure GPIO pin : P */
+  GPIO_InitStruct.Pin = BREAKE_PIN;
+  HAL_GPIO_Init(BREAKE_PORT, &GPIO_InitStruct);
 
 
   /* ******** GPIO_MODE_AF_PP ********** */
