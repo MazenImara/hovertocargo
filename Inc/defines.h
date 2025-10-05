@@ -1,23 +1,3 @@
-/*
-* This file is part of the hoverboard-firmware-hack project.
-*
-* Copyright (C) 2017-2018 Rene Hopf <renehopf@mac.com>
-* Copyright (C) 2017-2018 Nico Stute <crinq@crinq.de>
-* Copyright (C) 2017-2018 Niklas Fauth <niklas.fauth@kit.fail>
-*
-* This program is free software: you can redistribute it and/or modify
-* it under the terms of the GNU General Public License as published by
-* the Free Software Foundation, either version 3 of the License, or
-* (at your option) any later version.
-*
-* This program is distributed in the hope that it will be useful,
-* but WITHOUT ANY WARRANTY; without even the implied warranty of
-* MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-* GNU General Public License for more details.
-*
-* You should have received a copy of the GNU General Public License
-* along with this program.  If not, see <http://www.gnu.org/licenses/>.
-*/
 
 // Define to prevent recursive inclusion
 #ifndef DEFINES_H
@@ -100,58 +80,24 @@
 #define RIGHT_U_CUR_PORT GPIOC
 #define RIGHT_V_CUR_PORT GPIOC
 
-// #define DCLINK_ADC ADC3
-// #define DCLINK_CHANNEL
-
-#if BOARD_VARIANT == 0
 #define DCLINK_PIN GPIO_PIN_2
 #define DCLINK_PORT GPIOC
-#elif BOARD_VARIANT == 1
-#define DCLINK_PIN GPIO_PIN_1
-#define DCLINK_PORT GPIOA
-#endif
-
-// #define DCLINK_PULLUP 30000
-// #define DCLINK_PULLDOWN 1000
 
 #define LED_PIN GPIO_PIN_2
 #define LED_PORT GPIOB
 
-#if BOARD_VARIANT == 0
 #define BUZZER_PIN GPIO_PIN_4
 #define BUZZER_PORT GPIOA
-#elif BOARD_VARIANT == 1
-#define BUZZER_PIN GPIO_PIN_13
-#define BUZZER_PORT GPIOC
-#endif
 
-// UNUSED/REDUNDANT
-//#define SWITCH_PIN GPIO_PIN_1
-//#define SWITCH_PORT GPIOA
+#define SELF_HOLD_PIN GPIO_PIN_5
+#define SELF_HOLD_PORT GPIOA
 
-#if BOARD_VARIANT == 0
-#define OFF_PIN GPIO_PIN_5
-#define OFF_PORT GPIOA
-#elif BOARD_VARIANT == 1
-#define OFF_PIN GPIO_PIN_15
-#define OFF_PORT GPIOC
-#endif
 
-#if BOARD_VARIANT == 0
-#define BUTTON_PIN GPIO_PIN_1
-#define BUTTON_PORT GPIOA
-#elif BOARD_VARIANT == 1
-#define BUTTON_PIN GPIO_PIN_9
-#define BUTTON_PORT GPIOB
-#endif
+#define PWOER_BTN_PIN GPIO_PIN_1
+#define POWER_BTN_PORT GPIOA
 
-#if BOARD_VARIANT == 0
 #define CHARGER_PIN GPIO_PIN_12
 #define CHARGER_PORT GPIOA
-#elif BOARD_VARIANT == 1
-#define CHARGER_PIN GPIO_PIN_11
-#define CHARGER_PORT GPIOA
-#endif
 
 #if defined(CONTROL_PPM_LEFT)
 #define PPM_PIN             GPIO_PIN_3

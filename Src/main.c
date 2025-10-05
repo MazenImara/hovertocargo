@@ -8,6 +8,7 @@
 #include "BLDC_controller.h"      /* BLDC's header file */
 #include "rtwtypes.h"
 #include "comms.h"
+#include "power.h"
 
 //------------------------------------------------------------------------
 // Global variables set externally
@@ -117,15 +118,14 @@ int main(void) {
   BLDC_Init();        // BLDC Controller Init
   MX_USART3_Init();
 
-  HAL_GPIO_WritePin(OFF_PORT, OFF_PIN, GPIO_PIN_SET);   // Activate Latch
+  HAL_GPIO_WritePin(SELF_HOLD_PORT, SELF_HOLD_PIN, GPIO_PIN_SET);   // Activate Latch
   Input_Lim_Init();   // Input Limitations Init
   Input_Init();       // Input Init
 
   HAL_ADC_Start(&hadc1);
   HAL_ADC_Start(&hadc2);
 
-  poweronMelody();
-  HAL_GPIO_WritePin(LED_PORT, LED_PIN, GPIO_PIN_SET);
+  powerOn();
   
 
   printf("***************** \r\n  \r\n \r\n \r\n");
@@ -133,5 +133,7 @@ int main(void) {
   while(1){
     printf("looping \r\n");
     HAL_Delay(1000);
+
+    poweroffPressCheck();
   }
 }
