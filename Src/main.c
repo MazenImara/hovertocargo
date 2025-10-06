@@ -17,9 +17,6 @@ extern TIM_HandleTypeDef htim_right;
 extern ADC_HandleTypeDef hadc1;
 extern ADC_HandleTypeDef hadc2;
 extern volatile adc_buf_t adc_buffer;
-extern USART_HandleTypeDef husart3;
-
-
 
 volatile uint8_t uart_buf[200];
 
@@ -45,8 +42,7 @@ extern volatile uint8_t timeoutFlgGen;  // Timeout Flag for the General timeout 
 extern uint8_t timeoutFlgADC;           // Timeout Flag for for ADC Protection: 0 = OK, 1 = Problem detected (line disconnected or wrong ADC data)
 extern uint8_t timeoutFlgSerial;        // Timeout Flag for Rx Serial command: 0 = OK, 1 = Problem detected (line disconnected or wrong Rx data)
 
-extern volatile int pwml; // global variable for pwm left. -1000 to 1000
-extern volatile int pwmr; // global variable for pwm right. -1000 to 1000
+
 
 extern uint8_t enable; // global variable for motor enable
 
@@ -58,19 +54,17 @@ extern int16_t batVoltage; // global variable for battery voltage
 uint8_t backwardDrive;
 extern volatile uint32_t buzzerTimer;
 volatile uint32_t main_loop_counter;
-int16_t batVoltageCalib;  // global variable for calibrated battery voltage
-int16_t temperature; // global variable for calibrated temperature in degrees Celsius
-int16_t left_dc_curr;     // global variable for Left DC Link current
-int16_t right_dc_curr;    // global variable for Right DC Link current
-int16_t dc_curr;          // global variable for Total DC Link current
-int16_t cmdL;             // global variable for Left Command
-int16_t cmdR;             // global variable for Right Command
+
+
+
+int16_t cmdL;            // global variable for Left Command
+int16_t cmdR;            // global variable for Right Command
 
 //------------------------------------------------------------------------
 // Local variables
 //------------------------------------------------------------------------
-  uint32_t printCounter = 0;
-static int16_t speed; // local variable for speed. -1000 to 1000
+uint32_t printCounter = 0;
+extern int16_t speed; // local variable for speed. -1000 to 1000
 
 static uint32_t buzzerTimer_prev = 0;
 uint32_t inactivity_timeout_counter;
@@ -80,6 +74,12 @@ static uint16_t rate = RATE; // Adjustable rate to support multiple drive modes 
 
 static uint8_t drive_mode;
 static uint16_t max_speed;
+
+extern int16_t  steer;                // local variable for steering. -1000 to 1000
+
+extern int32_t  steerFixdt;           // local fixed-point variable for steering low-pass filter
+extern int32_t  speedFixdt;           // local fixed-point variable for speed low-pass filter
+extern uint16_t speedBlend;  
 
 int main(void)
 {
@@ -113,18 +113,16 @@ int main(void)
   BLDC_Init(); // BLDC Controller Init
   MX_USART3_Init();
   HAL_GPIO_WritePin(SELF_HOLD_PORT, SELF_HOLD_PIN, GPIO_PIN_SET); // Activate Latch
-  Input_Lim_Init();                                            // Input Limitations Init
-  Input_Init();       // Input Init
+  Input_Lim_Init();                                               // Input Limitations Init
+  Input_Init();                                                   // Input Init
   HAL_ADC_Start(&hadc1);
   HAL_ADC_Start(&hadc2);
   powerOn();
   setSpeedMood();
 
-
-
   while (1)
   {
-    printCounter ++;
+    printCounter++;
     if (printCounter > 1000000)
     {
       printCounter = 0;
@@ -136,18 +134,56 @@ int main(void)
 
       testMode();
     }
-    
 
+    if (buzzerTimer - buzzerTimer_prev > 16 * DELAY_IN_MAIN_LOOP)
+    { // 1 ms = 16 ticks buzzerTimer
 
-    if (buzzerTimer - buzzerTimer_prev > 16*DELAY_IN_MAIN_LOOP) {   // 1 ms = 16 ticks buzzerTimer
-      isPowerBtnPressed();
       readCommand();
+      calcAvgSpeed();
+
+      enableMotor();
+
+      calculateSpeedBlend();
 
 
+      #ifdef STANDSTILL_HOLD_ENABLE
+        standstillHold();                                           // Apply Standstill Hold functionality. Only available and makes sense for VOLTAGE or TORQUE Mode
+      #endif
+
+
+
+      if (speedAvgAbs < 60) {                                     // Check if Hovercar is physically close to standstill to enable Double tap detection on Brake pedal for Reverse functionality
+        multipleTapDet(input1[inIdx].cmd, HAL_GetTick(), &MultipleTapBrake); // Brake pedal in this case is "input1" variable
+      }
+
+      avoidDoublePadelDriving();
+
+      #ifdef ELECTRIC_BRAKE_ENABLE
+        electricBrake(speedBlend, MultipleTapBrake.b_multipleTap);  // Apply Electric Brake. Only available and makes sense for TORQUE Mode
+      #endif   
+      
+      avoidReverseDrivingByBrakePedal();
+
+      lowPassFilter();
+
+      checkMaxSpeed();
+
+      setDrinvingDirection();
+
+      // ####### MIXER #######
+      mixerFcn(speed << 4, steer << 4, &cmdR, &cmdL);   // This function implements the equations above
+
+      setOutputs();
+
+      calibrateTemperature();
+
+      calbirateVoltageAndCurrnet();
+
+      isPowerBtnPressed();
       isTemperatureSafe();
       isError();
       isUnactivity();
-      
+
       // set timers
       inactivity_timeout_counter++;
       inIdx_prev = inIdx;

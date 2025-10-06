@@ -88,6 +88,18 @@ void isUnactivity(void);
 void powerOn(void);
 void setSpeedMood(void);
 void testMode(void);
+void enableMotor(void);
+void lowPassFilter(void);
+void calibrateTemperature(void);
+
+void calibrateVoltageAndCurrent(void);
+void calculateSpeedBlend(void);
+void avoidDoublePadelDriving(void);
+void avoidReverseDrivingByBrakePedal(void);
+void setDriverDirection(void);
+void checkMaxSpeed(void);
+void setOutputs(void);
+
 
 
 #endif

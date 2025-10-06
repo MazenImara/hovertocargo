@@ -41,6 +41,9 @@ extern MultipleTap MultipleTapBrake;
 
 extern uint32_t inactivity_timeout_counter;
 
+extern volatile int pwml; // global variable for pwm left. -1000 to 1000
+extern volatile int pwmr; // global variable for pwm right. -1000 to 1000
+
 //------------------------------------------------------------------------
 // Global variables set here in util.c
 //------------------------------------------------------------------------
@@ -92,10 +95,22 @@ static uint8_t drive_mode;
 static uint16_t rate = RATE;
 static uint16_t max_speed;
 
-#if defined(CONTROL_ADC)
-static uint16_t timeoutCntADC = ADC_PROTECT_TIMEOUT;  // Timeout counter for ADC Protection
-#endif
 
+static uint16_t timeoutCntADC = ADC_PROTECT_TIMEOUT;  // Timeout counter for ADC Protection
+
+static int32_t  steerFixdt;           // local fixed-point variable for steering low-pass filter
+static int32_t  speedFixdt;           // local fixed-point variable for speed low-pass filter
+static int16_t speed; // local variable for speed. -1000 to 1000
+static int16_t  steer;                // local variable for steering. -1000 to 1000
+int16_t board_temp_deg_c;     // global variable for calibrated temperature in degrees Celsius
+static int16_t  steerRateFixdt;       // local fixed-point variable for steering rate limiter
+static int16_t  speedRateFixdt;       // local fixed-point variable for speed rate limiter
+int16_t batVoltageCalib; // global variable for calibrated battery voltage
+int16_t left_dc_curr;    // global variable for Left DC Link current
+int16_t right_dc_curr;   // global variable for Right DC Link current
+int16_t dc_curr;         // global variable for Total DC Link current
+
+uint16_t speedBlend;  
  
 /* =========================== Initialization Functions =========================== */
 
@@ -932,7 +947,107 @@ void setSpeedMood(void)
 void testMode(void)
 {
   //printf("Drive mode %i selected: max_speed:%i acc_rate:%i \r\n", drive_mode, max_speed, rate);
-  printf("input1[0].min: %d \r\n", input1[0].raw); 
-  printf("input2[0].min: %d \r\n", input2[0].raw); 
+  printf("input1[0].min: %d \r\n", input1[0].min); 
+  printf("input2[0].min: %d \r\n", input2[0].min); 
   printf("inIdx %d \r\n", inIdx);
+}
+
+void enableMotor(void)
+{
+  // ####### MOTOR ENABLING: Only if the initial input is very small (for SAFETY) #######
+  if (enable == 0 && !rtY_Left.z_errCode && !rtY_Right.z_errCode && ABS(input1[inIdx].cmd) < 50 && ABS(input2[inIdx].cmd) < 50){
+    beepShort(6);                     // make 2 beeps indicating the motor enable
+    beepShort(4); HAL_Delay(100);
+    steerFixdt = speedFixdt = 0;      // reset filters
+    enable = 1;                       // enable motors
+    printf("-- Motors enabled --\r\n");
+  }  
+}
+
+void lowPassFilter(void)
+{
+  // ####### LOW-PASS FILTER #######
+  rateLimiter16(input1[inIdx].cmd, rate, &steerRateFixdt);
+  rateLimiter16(input2[inIdx].cmd, rate, &speedRateFixdt);
+  filtLowPass32(steerRateFixdt >> 4, FILTER, &steerFixdt);
+  filtLowPass32(speedRateFixdt >> 4, FILTER, &speedFixdt);
+  steer = (int16_t)(steerFixdt >> 16);  // convert fixed-point to integer
+  speed = (int16_t)(speedFixdt >> 16);  // convert fixed-point to integer
+}
+
+void calibrateTemperature(void)
+{
+
+  int32_t board_temp_adcFixdt = adc_buffer.temp << 16; // Fixed-point filter output initialized with current ADC converted to fixed-point
+  int16_t board_temp_adcFilt = adc_buffer.temp;
+
+      // ####### CALC BOARD TEMPERATURE #######
+      filtLowPass32(adc_buffer.temp, TEMP_FILT_COEF, &board_temp_adcFixdt);
+      board_temp_adcFilt = (int16_t)(board_temp_adcFixdt >> 16); // convert fixed-point to integer
+      board_temp_deg_c = (TEMP_CAL_HIGH_DEG_C - TEMP_CAL_LOW_DEG_C) * (board_temp_adcFilt - TEMP_CAL_LOW_ADC) / (TEMP_CAL_HIGH_ADC - TEMP_CAL_LOW_ADC) + TEMP_CAL_LOW_DEG_C;
+
+}
+
+void calibrateVoltageAndCurrent(void)
+{
+  // ####### CALC CALIBRATED BATTERY VOLTAGE #######
+  batVoltageCalib = batVoltage * BAT_CALIB_REAL_VOLTAGE / BAT_CALIB_ADC;
+  // ####### CALC DC LINK CURRENT #######
+  left_dc_curr = -(rtU_Left.i_DCLink * 100) / A2BIT_CONV;   // Left DC Link Current * 100
+  right_dc_curr = -(rtU_Right.i_DCLink * 100) / A2BIT_CONV; // Right DC Link Current * 100
+  dc_curr = left_dc_curr + right_dc_curr;                   // Total DC Link Current * 100
+}
+
+void calculateSpeedBlend(void)
+{
+                                            // Calculate speed Blend, a number between [0, 1] in fixdt(0,16,15)
+      speedBlend = (uint16_t)(((CLAMP(speedAvgAbs,10,60) - 10) << 15) / 50); // speedBlend [0,1] is within [10 rpm, 60rpm]
+}
+
+void avoidDoublePadelDriving(void)
+{
+  if (input1[inIdx].cmd > 30) {                               // If Brake pedal (input1) is pressed, bring to 0 also the Throttle pedal (input2) to avoid "Double pedal" driving
+    input2[inIdx].cmd = (int16_t)((input2[inIdx].cmd * speedBlend) >> 15);
+  }
+}
+
+void avoidReverseDrivingByBrakePedal(void)
+{
+  if (speedAvg > 0) {                                         // Make sure the Brake pedal is opposite to the direction of motion AND it goes to 0 as we reach standstill (to avoid Reverse driving by Brake pedal) 
+    input1[inIdx].cmd = (int16_t)((-input1[inIdx].cmd * speedBlend) >> 15);
+  } else {
+    input1[inIdx].cmd = (int16_t)(( input1[inIdx].cmd * speedBlend) >> 15);
+  }
+}
+
+void setDriverDirection(void)
+{
+  if (!MultipleTapBrake.b_multipleTap) {  // Check driving direction
+    speed = steer + speed;                // Forward driving: in this case steer = Brake, speed = Throttle
+  } else {
+    speed = steer - speed;                // Reverse driving: in this case steer = Brake, speed = Throttle
+  }
+  steer = 0;  
+}
+
+void checkMaxSpeed(void)
+{
+  if (speed >= max_speed) {
+    speed = max_speed;
+  }
+}
+
+void setOutputs(void)
+{
+  // ####### SET OUTPUTS (if the target change is less than +/- 100) #######
+  #ifdef INVERT_R_DIRECTION
+    pwmr = cmdR;
+  #else
+    pwmr = -cmdR;
+  #endif
+  #ifdef INVERT_L_DIRECTION
+    pwml = -cmdL;
+  #else
+    pwml = cmdL;
+  #endif   
 }
