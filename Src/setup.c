@@ -123,7 +123,7 @@ void MX_GPIO_Init(void) {
 
   GPIO_InitStruct.Pull = GPIO_NOPULL;
 
-  GPIO_InitStruct.Pin = PWOER_BTN_PIN;
+  GPIO_InitStruct.Pin = POWER_BTN_PIN;
   HAL_GPIO_Init(POWER_BTN_PORT, &GPIO_InitStruct);
 
  /* ******** GPIO_MODE_OUTPUT_PP ********** */

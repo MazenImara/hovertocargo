@@ -113,10 +113,12 @@ int main(void)
   BLDC_Init(); // BLDC Controller Init
   MX_USART3_Init();
   HAL_GPIO_WritePin(SELF_HOLD_PORT, SELF_HOLD_PIN, GPIO_PIN_SET); // Activate Latch
-  Input_Lim_Init();                                              // Input Limitations Init
+  Input_Lim_Init();                                            // Input Limitations Init
+  Input_Init();       // Input Init
   HAL_ADC_Start(&hadc1);
   HAL_ADC_Start(&hadc2);
   powerOn();
+  setSpeedMood();
 
 
 
@@ -128,19 +130,22 @@ int main(void)
       printCounter = 0;
       printf("throttle : %d \r\n", adc_buffer.throttle);
       printf("breakPadel : %d \r\n", adc_buffer.breakPadel);
+
       printf("rtY_Left.z_errCode: %d \r\n", rtY_Left.z_errCode);
       printf("rtY_Right.z_errCode : %d\r\n", rtY_Right.z_errCode);
+
+      testMode();
     }
     
 
 
     if (buzzerTimer - buzzerTimer_prev > 16*DELAY_IN_MAIN_LOOP) {   // 1 ms = 16 ticks buzzerTimer
       isPowerBtnPressed();
+      readCommand();
+
 
       isTemperatureSafe();
-
       isError();
-
       isUnactivity();
       
       // set timers

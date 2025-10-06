@@ -88,11 +88,13 @@ static int16_t INPUT_MIN;             // [-] Input target minimum limitation
 static uint8_t  cur_spd_valid  = 0;
 static uint8_t  inp_cal_valid  = 0;
 
+static uint8_t drive_mode;
+static uint16_t rate = RATE;
+static uint16_t max_speed;
+
 #if defined(CONTROL_ADC)
 static uint16_t timeoutCntADC = ADC_PROTECT_TIMEOUT;  // Timeout counter for ADC Protection
 #endif
-
-static uint8_t brakePressed;
 
  
 /* =========================== Initialization Functions =========================== */
@@ -141,8 +143,49 @@ void Input_Lim_Init(void) {     // Input Limitations - ! Do NOT touch !
   }
 }
 
-void Input_Init(void) {
-//****** To delete ******** */
+void Input_Init(void) 
+{
+  uint16_t writeCheck, readVal;
+  HAL_FLASH_Unlock();
+  EE_Init();            /* EEPROM Init */
+  EE_ReadVariable(VirtAddVarTab[0], &writeCheck);
+  if (writeCheck == FLASH_WRITE_KEY) {
+    printf("Using the configuration from EEprom\r\n");
+    EE_ReadVariable(VirtAddVarTab[1] , &readVal); rtP_Left.i_max = rtP_Right.i_max = (int16_t)readVal;
+    EE_ReadVariable(VirtAddVarTab[2] , &readVal); rtP_Left.n_max = rtP_Right.n_max = (int16_t)readVal;
+    for (uint8_t i=0; i<INPUTS_NR; i++) {
+      EE_ReadVariable(VirtAddVarTab[ 3+8*i] , &readVal); input1[i].typ = (uint8_t)readVal;
+      EE_ReadVariable(VirtAddVarTab[ 4+8*i] , &readVal); input1[i].min = (int16_t)readVal;
+      EE_ReadVariable(VirtAddVarTab[ 5+8*i] , &readVal); input1[i].mid = (int16_t)readVal;
+      EE_ReadVariable(VirtAddVarTab[ 6+8*i] , &readVal); input1[i].max = (int16_t)readVal;
+      EE_ReadVariable(VirtAddVarTab[ 7+8*i] , &readVal); input2[i].typ = (uint8_t)readVal;
+      EE_ReadVariable(VirtAddVarTab[ 8+8*i] , &readVal); input2[i].min = (int16_t)readVal;
+      EE_ReadVariable(VirtAddVarTab[ 9+8*i] , &readVal); input2[i].mid = (int16_t)readVal;
+      EE_ReadVariable(VirtAddVarTab[10+8*i] , &readVal); input2[i].max = (int16_t)readVal;
+      
+      printf("Limits Input1: TYP:%i MIN:%i MID:%i MAX:%i\r\nLimits Input2: TYP:%i MIN:%i MID:%i MAX:%i\r\n",
+      input1[i].typ, input1[i].min, input1[i].mid, input1[i].max,
+      input2[i].typ, input2[i].min, input2[i].mid, input2[i].max);
+    }
+  } else {
+    printf("Using the configuration from config.h\r\n");
+    for (uint8_t i=0; i<INPUTS_NR; i++) {
+      if (input1[i].typDef == 3) {  // If Input type defined is 3 (auto), identify the input type based on the values from config.h
+        input1[i].typ = checkInputType(input1[i].min, input1[i].mid, input1[i].max);
+      } else {
+        input1[i].typ = input1[i].typDef;
+      }
+      if (input2[i].typDef == 3) {
+        input2[i].typ = checkInputType(input2[i].min, input2[i].mid, input2[i].max);
+      } else {
+        input2[i].typ = input2[i].typDef;
+      }
+      printf("Limits Input1: TYP:%i MIN:%i MID:%i MAX:%i\r\nLimits Input2: TYP:%i MIN:%i MID:%i MAX:%i\r\n",
+      input1[i].typ, input1[i].min, input1[i].mid, input1[i].max,
+      input2[i].typ, input2[i].min, input2[i].mid, input2[i].max);
+    }
+  }
+  HAL_FLASH_Lock();
 }
 
 
@@ -238,7 +281,7 @@ void adcCalibLim(void) {
 
     printf("Input calibration started...\r\n");
 
-    readInputRaw();
+    setInputs();
     // Inititalization: MIN = a high value, MAX = a low value
     int32_t  input1_fixdt = input1[inIdx].raw << 16;
     int32_t  input2_fixdt = input2[inIdx].raw << 16;
@@ -258,8 +301,8 @@ void adcCalibLim(void) {
     #endif
 
     // Extract MIN, MAX and MID from ADC while the power button is not pressed
-    while (!HAL_GPIO_ReadPin(POWER_BTN_PORT, PWOER_BTN_PIN) && input_cal_timeout++ < 4000) {   // 20 sec timeout
-      readInputRaw();
+    while (!HAL_GPIO_ReadPin(POWER_BTN_PORT, POWER_BTN_PIN) && input_cal_timeout++ < 4000) {   // 20 sec timeout
+      setInputs();
       filtLowPass32(input1[inIdx].raw, FILTER, &input1_fixdt);
       filtLowPass32(input2[inIdx].raw, FILTER, &input2_fixdt);
       
@@ -334,8 +377,8 @@ void updateCurSpdLim(void) {
   cur_spd_valid = 0;
 
   // Wait for the power button press
-  while (!HAL_GPIO_ReadPin(POWER_BTN_PORT, PWOER_BTN_PIN) && cur_spd_timeout++ < 2000) {  // 10 sec timeout
-    readInputRaw();
+  while (!HAL_GPIO_ReadPin(POWER_BTN_PORT, POWER_BTN_PIN) && cur_spd_timeout++ < 2000) {  // 10 sec timeout
+    setInputs();
     filtLowPass32(input1[inIdx].raw, FILTER, &input1_fixdt);
     filtLowPass32(input2[inIdx].raw, FILTER, &input2_fixdt);
     HAL_Delay(5);
@@ -521,55 +564,43 @@ void calcInputCmd(InputStruct *in, int16_t out_min, int16_t out_max) {
  /*
  * Function to read the Input Raw values from various input devices
  */
-void readInputRaw(void) {
-    #ifdef CONTROL_ADC
-      if (inIdx == CONTROL_ADC) {
-        #ifdef ADC_ALTERNATE_CONNECT
-          input1[inIdx].raw = adc_buffer.throttle;
-          input2[inIdx].raw = adc_buffer.breakPadel;
-        #else
-          input1[inIdx].raw = adc_buffer.breakPadel;
-          input2[inIdx].raw = adc_buffer.throttle;
-        #endif
-      }
-    #endif
+void setInputs(void) {
+  input1[inIdx].raw = adc_buffer.breakPadel;
+  input2[inIdx].raw = adc_buffer.throttle;
 }
 
  /*
  * Function to handle the ADC, UART and General timeout (Nunchuk, PPM, PWM)
  */
 void handleTimeout(void) {
-    #ifdef CONTROL_ADC
-    if (inIdx == CONTROL_ADC) {
-      // If input1 or Input2 is either below MIN - Threshold or above MAX + Threshold, ADC protection timeout
-      if (IN_RANGE(input1[inIdx].raw, input1[inIdx].min - ADC_PROTECT_THRESH, input1[inIdx].max + ADC_PROTECT_THRESH) &&
-          IN_RANGE(input2[inIdx].raw, input2[inIdx].min - ADC_PROTECT_THRESH, input2[inIdx].max + ADC_PROTECT_THRESH)) {
-          timeoutFlgADC = 0;                            // Reset the timeout flag
-          timeoutCntADC = 0;                            // Reset the timeout counter
-      } else {
-        if (timeoutCntADC++ >= ADC_PROTECT_TIMEOUT) {   // Timeout qualification
-          timeoutFlgADC = 1;                            // Timeout detected
-          timeoutCntADC = ADC_PROTECT_TIMEOUT;          // Limit timout counter value
-        }
-      }
-    }
-    #endif
 
-    // In case of timeout bring the system to a Safe State
-    if (timeoutFlgADC || timeoutFlgSerial || timeoutFlgGen) {
-      ctrlModReq  = OPEN_MODE;                                          // Request OPEN_MODE. This will bring the motor power to 0 in a controlled way
-      input1[inIdx].cmd  = 0;
-      input2[inIdx].cmd  = 0;
-    } else {
-      ctrlModReq  = ctrlModReqRaw;                                      // Follow the Mode request
+  // If input1 or Input2 is either below MIN - Threshold or above MAX + Threshold, ADC protection timeout
+  if (IN_RANGE(input1[inIdx].raw, input1[inIdx].min - ADC_PROTECT_THRESH, input1[inIdx].max + ADC_PROTECT_THRESH) &&
+    IN_RANGE(input2[inIdx].raw, input2[inIdx].min - ADC_PROTECT_THRESH, input2[inIdx].max + ADC_PROTECT_THRESH)) {
+    timeoutFlgADC = 0;                            // Reset the timeout flag
+    timeoutCntADC = 0;                            // Reset the timeout counter
+  } else {
+    if (timeoutCntADC++ >= ADC_PROTECT_TIMEOUT) {   // Timeout qualification
+      timeoutFlgADC = 1;                            // Timeout detected
+      timeoutCntADC = ADC_PROTECT_TIMEOUT;          // Limit timout counter value
     }
+  }
 
-    // Beep in case of Input index change
-    if (inIdx && !inIdx_prev) {                                         // rising edge
-      beepShort(8);
-    } else if (!inIdx && inIdx_prev) {                                  // falling edge
-      beepShort(18);
-    }
+  // In case of timeout bring the system to a Safe State
+  if (timeoutFlgADC || timeoutFlgSerial || timeoutFlgGen) {
+    ctrlModReq  = OPEN_MODE;                                          // Request OPEN_MODE. This will bring the motor power to 0 in a controlled way
+    input1[inIdx].cmd  = 0;
+    input2[inIdx].cmd  = 0;
+  } else {
+    ctrlModReq  = ctrlModReqRaw;                                      // Follow the Mode request
+  }
+
+  // Beep in case of Input index change
+  if (inIdx && !inIdx_prev) {                                         // rising edge
+    beepShort(8);
+  } else if (!inIdx && inIdx_prev) {                                  // falling edge
+    beepShort(18);
+  }
 }
 
  /*
@@ -578,16 +609,8 @@ void handleTimeout(void) {
  * - MIN/MAX limitations and deadband
  */
 void readCommand(void) {
-    readInputRaw();
+    setInputs();
     handleTimeout();
-
-
-    if (inIdx == CONTROL_ADC) {
-      brakePressed = (uint8_t)(input1[inIdx].cmd > 50);
-    }
-    else {
-      brakePressed = (uint8_t)(input2[inIdx].cmd < -50);
-    }
 }
 
 /* =========================== Poweroff Functions =========================== */
@@ -634,9 +657,9 @@ void poweroff(void) {
 
 
 void isPowerBtnPressed(void) {
-  if(HAL_GPIO_ReadPin(POWER_BTN_PORT, PWOER_BTN_PIN)) {
+  if(HAL_GPIO_ReadPin(POWER_BTN_PORT, POWER_BTN_PIN)) {
     uint16_t cnt_press = 0;
-    while(HAL_GPIO_ReadPin(POWER_BTN_PORT, PWOER_BTN_PIN)) {
+    while(HAL_GPIO_ReadPin(POWER_BTN_PORT, POWER_BTN_PIN)) {
       HAL_Delay(10);
       if (cnt_press++ == 5 * 100) { beepShort(5); }
     }
@@ -645,8 +668,8 @@ void isPowerBtnPressed(void) {
 
     if (cnt_press >= 5 * 100) {                         // Check if press is more than 5 sec
       HAL_Delay(1000);
-      if (HAL_GPIO_ReadPin(POWER_BTN_PORT, PWOER_BTN_PIN)) {  // Double press: Adjust Max Current, Max Speed
-        while(HAL_GPIO_ReadPin(POWER_BTN_PORT, PWOER_BTN_PIN)) { HAL_Delay(10); }
+      if (HAL_GPIO_ReadPin(POWER_BTN_PORT, POWER_BTN_PIN)) {  // Double press: Adjust Max Current, Max Speed
+        while(HAL_GPIO_ReadPin(POWER_BTN_PORT, POWER_BTN_PIN)) { HAL_Delay(10); }
         beepLong(8);
         updateCurSpdLim();
         beepShort(5);
@@ -872,4 +895,44 @@ void powerOn(void)
 {
   poweronMelody();
   HAL_GPIO_WritePin(LED_PORT, LED_PIN, GPIO_PIN_SET);
+}
+
+void setSpeedMood(void)
+{
+    if (adc_buffer.breakPadel > input1[0].min + 50 && adc_buffer.throttle > input2[0].min + 50) {
+      drive_mode = 2;
+      max_speed = MULTI_MODE_DRIVE_M3_MAX;
+      rate = MULTI_MODE_DRIVE_M3_RATE;
+      rtP_Left.n_max = rtP_Right.n_max = MULTI_MODE_M3_N_MOT_MAX << 4;
+      rtP_Left.i_max = rtP_Right.i_max = (MULTI_MODE_M3_I_MOT_MAX * A2BIT_CONV) << 4;
+    } else if (adc_buffer.breakPadel > input1[0].min + 50) {
+      drive_mode = 1;
+      max_speed = MULTI_MODE_DRIVE_M2_MAX;
+      rate = MULTI_MODE_DRIVE_M2_RATE;
+      rtP_Left.n_max = rtP_Right.n_max = MULTI_MODE_M2_N_MOT_MAX << 4;
+      rtP_Left.i_max = rtP_Right.i_max = (MULTI_MODE_M2_I_MOT_MAX * A2BIT_CONV) << 4;
+    } else {
+      drive_mode = 0;
+      max_speed = MULTI_MODE_DRIVE_M1_MAX;
+      rate = MULTI_MODE_DRIVE_M1_RATE;
+      rtP_Left.n_max = rtP_Right.n_max = MULTI_MODE_M1_N_MOT_MAX << 4;
+      rtP_Left.i_max = rtP_Right.i_max = (MULTI_MODE_M1_I_MOT_MAX * A2BIT_CONV) << 4;
+    }
+
+    printf("Drive mode %i selected: max_speed:%i acc_rate:%i \r\n", drive_mode, max_speed, rate); 
+      // Loop until button is released
+    while(HAL_GPIO_ReadPin(POWER_BTN_PORT, POWER_BTN_PIN)) { HAL_Delay(10); } 
+    // Wait until triggers are released. Exit if timeout elapses (to unblock if the inputs are not calibrated)
+    int iTimeout = 0;
+    while((adc_buffer.throttle + adc_buffer.breakPadel) >= (input1[0].min + input2[0].min) && iTimeout++ < 300) {
+      HAL_Delay(10);
+    }
+}
+
+void testMode(void)
+{
+  //printf("Drive mode %i selected: max_speed:%i acc_rate:%i \r\n", drive_mode, max_speed, rate);
+  printf("input1[0].min: %d \r\n", input1[0].raw); 
+  printf("input2[0].min: %d \r\n", input2[0].raw); 
+  printf("inIdx %d \r\n", inIdx);
 }

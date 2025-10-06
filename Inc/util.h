@@ -56,7 +56,7 @@ int  checkInputType(int16_t min, int16_t mid, int16_t max);
 
 // Input Functions
 void calcInputCmd(InputStruct *in, int16_t out_min, int16_t out_max);
-void readInputRaw(void);
+void setInputs(void);
 void handleTimeout(void);
 void readCommand(void);
 
@@ -86,8 +86,8 @@ void isBatterySafe(void);
 void isError(void);
 void isUnactivity(void);
 void powerOn(void);
-
-
+void setSpeedMood(void);
+void testMode(void);
 
 
 #endif
