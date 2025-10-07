@@ -55,11 +55,6 @@ uint8_t backwardDrive;
 extern volatile uint32_t buzzerTimer;
 volatile uint32_t main_loop_counter;
 
-
-
-int16_t cmdL;            // global variable for Left Command
-int16_t cmdR;            // global variable for Right Command
-
 //------------------------------------------------------------------------
 // Local variables
 //------------------------------------------------------------------------
@@ -69,11 +64,6 @@ extern int16_t speed; // local variable for speed. -1000 to 1000
 static uint32_t buzzerTimer_prev = 0;
 uint32_t inactivity_timeout_counter;
 MultipleTap MultipleTapBrake; // define multiple tap functionality for the Brake pedal
-
-static uint16_t rate = RATE; // Adjustable rate to support multiple drive modes on startup
-
-static uint8_t drive_mode;
-static uint16_t max_speed;
 
 extern int16_t  steer;                // local variable for steering. -1000 to 1000
 
@@ -118,7 +108,7 @@ int main(void)
   HAL_ADC_Start(&hadc1);
   HAL_ADC_Start(&hadc2);
   powerOn();
-  setSpeedMood();
+  setSpeedMode();
 
   while (1)
   {
@@ -168,16 +158,16 @@ int main(void)
 
       checkMaxSpeed();
 
-      setDrinvingDirection();
+      setDrivingDirection();
 
       // ####### MIXER #######
-      mixerFcn(speed << 4, steer << 4, &cmdR, &cmdL);   // This function implements the equations above
+      mixerFcn();   // This function implements the equations above
 
       setOutputs();
 
       calibrateTemperature();
 
-      calbirateVoltageAndCurrnet();
+      calibrateVoltageAndCurrnet();
 
       isPowerBtnPressed();
       isTemperatureSafe();

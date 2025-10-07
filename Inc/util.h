@@ -68,7 +68,7 @@ void isPowerBtnPressed(void);
 // Filtering Functions
 void filtLowPass32(int32_t u, uint16_t coef, int32_t *y);
 void rateLimiter16(int16_t u, int16_t rate, int16_t *y);
-void mixerFcn(int16_t rtu_speed, int16_t rtu_steer, int16_t *rty_speedR, int16_t *rty_speedL);
+void mixerFcn();
 
 // Multiple Tap Function
 typedef struct {
@@ -86,17 +86,17 @@ void isBatterySafe(void);
 void isError(void);
 void isUnactivity(void);
 void powerOn(void);
-void setSpeedMood(void);
+void setSpeedMode(void);
 void testMode(void);
 void enableMotor(void);
 void lowPassFilter(void);
 void calibrateTemperature(void);
 
-void calibrateVoltageAndCurrent(void);
+void calibrateVoltageAndCurrnet(void);
 void calculateSpeedBlend(void);
 void avoidDoublePadelDriving(void);
 void avoidReverseDrivingByBrakePedal(void);
-void setDriverDirection(void);
+void setDrivingDirection(void);
 void checkMaxSpeed(void);
 void setOutputs(void);
 
