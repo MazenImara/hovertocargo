@@ -86,7 +86,7 @@ void isBatterySafe(void);
 void isError(void);
 void isUnactivity(void);
 void powerOn(void);
-void setSpeedMode(void);
+void selectDriveMode(void);
 void testMode(void);
 void enableMotor(void);
 void lowPassFilter(void);
@@ -99,7 +99,7 @@ void avoidReverseDrivingByBrakePedal(void);
 void setDrivingDirection(void);
 void checkMaxSpeed(void);
 void setOutputs(void);
-
+void setDriveMode(int mode);
 
 
 #endif

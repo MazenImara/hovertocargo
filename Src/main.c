@@ -57,7 +57,9 @@ volatile uint32_t main_loop_counter;
 //------------------------------------------------------------------------
 // Local variables
 //------------------------------------------------------------------------
-uint32_t printCounter = 0;
+int printCounter = 0;
+int printDelay = 500000; // 1000000 second
+
 extern int16_t speed; // local variable for speed. -1000 to 1000
 
 static uint32_t buzzerTimer_prev = 0;
@@ -107,18 +109,11 @@ int main(void)
   HAL_ADC_Start(&hadc1);
   HAL_ADC_Start(&hadc2);
   powerOn();
-  setSpeedMode();
+  selectDriveMode();
 
   while (1)
   {
     printCounter++;
-    if (printCounter > 1000000)
-    {
-      printCounter = 0;
-
-      testMode();
-    }
-
     if (buzzerTimer - buzzerTimer_prev > 16 * DELAY_IN_MAIN_LOOP)
     { // 1 ms = 16 ticks buzzerTimer
 
@@ -168,6 +163,7 @@ int main(void)
       isError();
       isUnactivity();
 
+      if (printCounter > printDelay) {printCounter = 0;}
       // set timers
       inactivity_timeout_counter++;
       buzzerTimer_prev = buzzerTimer;

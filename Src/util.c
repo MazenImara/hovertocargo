@@ -92,6 +92,7 @@ static uint8_t  cur_spd_valid  = 0;
 static uint8_t  inp_cal_valid  = 0;
 
 static uint8_t drive_mode;
+static uint8_t selectedDriveMode;
 static uint16_t rate = RATE;
 static uint16_t max_speed;
 
@@ -112,6 +113,8 @@ int16_t dc_curr;         // global variable for Total DC Link current
 
 uint16_t speedBlend;  
 static uint8_t brakePressed; 
+extern int printCounter;
+extern int printDelay; // 1000000 second
 /* =========================== Initialization Functions =========================== */
 
 void BLDC_Init(void) {
@@ -605,7 +608,7 @@ void handleTimeout(void) {
 void readCommand(void) {
     setInputs();
     calcInputCmd(&input1, INPUT_MIN, INPUT_MAX);
-    calcInputCmd(&input2, INPUT_MIN, INPUT_MAX);  
+    calcInputCmd(&input2, INPUT_MIN, INPUT_MAX);
 
     handleTimeout();
 
@@ -747,14 +750,14 @@ void mixerFcn() {
     prodSpeed   = (int16_t)((speed * (int16_t)SPEED_COEFFICIENT) >> 14);
     prodSteer   = (int16_t)((steer * (int16_t)STEER_COEFFICIENT) >> 14);
 
-    tmp         = prodSpeed - prodSteer;  
-    tmp         = CLAMP(tmp, -32768, 32767);  // Overflow protection
-    cmdR = (int16_t)(tmp >> 4);        // Convert from fixed-point to int 
+    tmp         = prodSpeed - prodSteer;    
+    tmp         = CLAMP(tmp, -32768, 32767);  // Overflow protection    
+    cmdR = (int16_t)(tmp);        // Convert from fixed-point to int 
     cmdR = CLAMP(cmdR, INPUT_MIN, INPUT_MAX);
 
     tmp         = prodSpeed + prodSteer;
     tmp         = CLAMP(tmp, -32768, 32767);  // Overflow protection
-    cmdL = (int16_t)(tmp >> 4);        // Convert from fixed-point to int
+    cmdL = (int16_t)(tmp);        // Convert from fixed-point to int
     cmdL = CLAMP(cmdL, INPUT_MIN, INPUT_MAX);
 }
 
@@ -894,28 +897,19 @@ void powerOn(void)
   HAL_GPIO_WritePin(LED_PORT, LED_PIN, GPIO_PIN_SET);
 }
 
-void setSpeedMode(void)
+void selectDriveMode(void)
 {
     if (adc_buffer.breakPadel > input1.min + 50 && adc_buffer.throttle > input2.min + 50) {
-      drive_mode = 2;
-      max_speed = MULTI_MODE_DRIVE_M3_MAX;
-      rate = MULTI_MODE_DRIVE_M3_RATE;
-      rtP_Left.n_max = rtP_Right.n_max = MULTI_MODE_M3_N_MOT_MAX << 4;
-      rtP_Left.i_max = rtP_Right.i_max = (MULTI_MODE_M3_I_MOT_MAX * A2BIT_CONV) << 4;
+      drive_mode = 3;
+      setDriveMode(3);
     } else if (adc_buffer.breakPadel > input1.min + 50) {
-      drive_mode = 1;
-      max_speed = MULTI_MODE_DRIVE_M2_MAX;
-      rate = MULTI_MODE_DRIVE_M2_RATE;
-      rtP_Left.n_max = rtP_Right.n_max = MULTI_MODE_M2_N_MOT_MAX << 4;
-      rtP_Left.i_max = rtP_Right.i_max = (MULTI_MODE_M2_I_MOT_MAX * A2BIT_CONV) << 4;
+      drive_mode = 2;
+      setDriveMode(2);
     } else {
-      drive_mode = 0;
-      max_speed = MULTI_MODE_DRIVE_M1_MAX;
-      rate = MULTI_MODE_DRIVE_M1_RATE;
-      rtP_Left.n_max = rtP_Right.n_max = MULTI_MODE_M1_N_MOT_MAX << 4;
-      rtP_Left.i_max = rtP_Right.i_max = (MULTI_MODE_M1_I_MOT_MAX * A2BIT_CONV) << 4;
+      drive_mode = 1;
+      setDriveMode(1);
     }
-
+    selectedDriveMode = drive_mode;
     printf("Drive mode %i selected: max_speed:%i acc_rate:%i \r\n", drive_mode, max_speed, rate); 
       // Loop until button is released
     while(HAL_GPIO_ReadPin(POWER_BTN_PORT, POWER_BTN_PIN)) { HAL_Delay(10); } 
@@ -926,12 +920,34 @@ void setSpeedMode(void)
     }
 }
 
-void testMode(void)
+void setDriveMode(int mode)
 {
-  //printf("Drive mode %i selected: max_speed:%i acc_rate:%i \r\n", drive_mode, max_speed, rate);
-  printf("input1.min: %d \r\n", input1.min); 
-  printf("input2.min: %d \r\n", input2.min); 
+  if (mode == -1)
+  {
+    max_speed = MULTI_MODE_DRIVE_MR_MAX;
+    rate = MULTI_MODE_DRIVE_MR_RATE;
+    rtP_Left.n_max = rtP_Right.n_max = MULTI_MODE_MR_N_MOT_MAX << 4;
+    rtP_Left.i_max = rtP_Right.i_max = (MULTI_MODE_MR_I_MOT_MAX * A2BIT_CONV) << 4;
+  } else if (mode == 3)
+  {
+    max_speed = MULTI_MODE_DRIVE_M3_MAX;
+    rate = MULTI_MODE_DRIVE_M3_RATE;
+    rtP_Left.n_max = rtP_Right.n_max = MULTI_MODE_M3_N_MOT_MAX << 4;
+    rtP_Left.i_max = rtP_Right.i_max = (MULTI_MODE_M3_I_MOT_MAX * A2BIT_CONV) << 4;
+  }  else if (mode == 2)
+  {
+    max_speed = MULTI_MODE_DRIVE_M2_MAX;
+    rate = MULTI_MODE_DRIVE_M2_RATE;
+    rtP_Left.n_max = rtP_Right.n_max = MULTI_MODE_M2_N_MOT_MAX << 4;
+    rtP_Left.i_max = rtP_Right.i_max = (MULTI_MODE_M2_I_MOT_MAX * A2BIT_CONV) << 4;
+  } else {
+    max_speed = MULTI_MODE_DRIVE_M1_MAX;
+    rate = MULTI_MODE_DRIVE_M1_RATE;
+    rtP_Left.n_max = rtP_Right.n_max = MULTI_MODE_M1_N_MOT_MAX << 4;
+    rtP_Left.i_max = rtP_Right.i_max = (MULTI_MODE_M1_I_MOT_MAX * A2BIT_CONV) << 4;
+  }  
 }
+
 
 void enableMotor(void)
 {
@@ -963,9 +979,9 @@ void calibrateTemperature(void)
   int16_t board_temp_adcFilt = adc_buffer.temp;
 
       // ####### CALC BOARD TEMPERATURE #######
-      filtLowPass32(adc_buffer.temp, TEMP_FILT_COEF, &board_temp_adcFixdt);
-      board_temp_adcFilt = (int16_t)(board_temp_adcFixdt >> 16); // convert fixed-point to integer
-      board_temp_deg_c = (TEMP_CAL_HIGH_DEG_C - TEMP_CAL_LOW_DEG_C) * (board_temp_adcFilt - TEMP_CAL_LOW_ADC) / (TEMP_CAL_HIGH_ADC - TEMP_CAL_LOW_ADC) + TEMP_CAL_LOW_DEG_C;
+  filtLowPass32(adc_buffer.temp, TEMP_FILT_COEF, &board_temp_adcFixdt);
+  board_temp_adcFilt = (int16_t)(board_temp_adcFixdt >> 16); // convert fixed-point to integer
+  board_temp_deg_c = (TEMP_CAL_HIGH_DEG_C - TEMP_CAL_LOW_DEG_C) * (board_temp_adcFilt - TEMP_CAL_LOW_ADC) / (TEMP_CAL_HIGH_ADC - TEMP_CAL_LOW_ADC) + TEMP_CAL_LOW_DEG_C;
 
 }
 
@@ -981,8 +997,8 @@ void calibrateVoltageAndCurrnet(void)
 
 void calculateSpeedBlend(void)
 {
-                                            // Calculate speed Blend, a number between [0, 1] in fixdt(0,16,15)
-      speedBlend = (uint16_t)(((CLAMP(speedAvgAbs,10,60) - 10) << 15) / 50); // speedBlend [0,1] is within [10 rpm, 60rpm]
+  // Calculate speed Blend, a number between [0, 1] in fixdt(0,16,15)
+  speedBlend = (uint16_t)(((CLAMP(speedAvgAbs,10,60) - 10) << 15) / 50); // speedBlend [0,1] is within [10 rpm, 60rpm]
 }
 
 void avoidDoublePadelDriving(void)
@@ -1005,8 +1021,10 @@ void setDrivingDirection(void)
 {
   if (!MultipleTapBrake.b_multipleTap) {  // Check driving direction
     speed = steer + speed;                // Forward driving: in this case steer = Brake, speed = Throttle
+    setDriveMode(selectedDriveMode);
   } else {
     speed = steer - speed;                // Reverse driving: in this case steer = Brake, speed = Throttle
+    setDriveMode(-1);
   }
   steer = 0;  
 }
