@@ -43,34 +43,6 @@ enum types {UINT8_T,UINT16_T,UINT32_T,INT8_T,INT16_T,INT32_T,INT,FLOAT};
 #define ADD_PARAM(var) typename(var),&var
 
 
-int32_t extToInt(uint8_t index,int32_t value);
-int8_t  setParamValInt(uint8_t index, int32_t newValue);
-int8_t  setParamValExt(uint8_t index, int32_t newValue);
-int32_t intToExt(uint8_t index,int32_t value);
-int32_t getParamValInt(uint8_t index);
-int32_t getParamValExt(uint8_t index);
-
-int8_t initParamVal(uint8_t index);
-int8_t incrParamVal(uint8_t index);
-
-int8_t saveAllParamVal();
-int16_t getParamInitInt(uint8_t index);
-int32_t getParamInitExt(uint8_t index);
-int8_t printCommandHelp(uint8_t index);
-int8_t printParamHelp(uint8_t index);
-int8_t printAllParamHelp();
-int8_t printParamVal();
-int8_t printParamDef(uint8_t index);
-int8_t printAllParamDef();
-void printError(uint8_t errornum );
-int8_t watchParamVal(uint8_t index);
-
-int8_t findCommand(uint8_t *userCommand, uint32_t len);
-int8_t findParam(uint8_t *userCommand, uint32_t len);
-void handle_input(uint8_t *userCommand, uint32_t len);
-void process_debug();
-
-
 typedef struct debug_command_struct debug_command;
 struct debug_command_struct {
   uint8_t semaphore;

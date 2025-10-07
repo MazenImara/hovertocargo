@@ -30,10 +30,9 @@ extern ExtU rtU_Left;  /* External inputs */
 extern ExtU rtU_Right; /* External inputs */
 //---------------
 
-extern uint8_t inIdx; // input index used for dual-inputs
 extern uint8_t inIdx_prev;
-extern InputStruct input1[]; // input structure
-extern InputStruct input2[]; // input structure
+extern InputStruct input1; // input structure
+extern InputStruct input2; // input structure
 
 extern int16_t speedAvg;                // Average measured speed
 extern int16_t speedAvgAbs;             // Average measured speed in absolute
@@ -116,11 +115,6 @@ int main(void)
     if (printCounter > 1000000)
     {
       printCounter = 0;
-      printf("throttle : %d \r\n", adc_buffer.throttle);
-      printf("breakPadel : %d \r\n", adc_buffer.breakPadel);
-
-      printf("rtY_Left.z_errCode: %d \r\n", rtY_Left.z_errCode);
-      printf("rtY_Right.z_errCode : %d\r\n", rtY_Right.z_errCode);
 
       testMode();
     }
@@ -143,7 +137,7 @@ int main(void)
 
 
       if (speedAvgAbs < 60) {                                     // Check if Hovercar is physically close to standstill to enable Double tap detection on Brake pedal for Reverse functionality
-        multipleTapDet(input1[inIdx].cmd, HAL_GetTick(), &MultipleTapBrake); // Brake pedal in this case is "input1" variable
+        multipleTapDet(input1.cmd, HAL_GetTick(), &MultipleTapBrake); // Brake pedal in this case is "input1" variable
       }
 
       avoidDoublePadelDriving();
@@ -176,7 +170,6 @@ int main(void)
 
       // set timers
       inactivity_timeout_counter++;
-      inIdx_prev = inIdx;
       buzzerTimer_prev = buzzerTimer;
       main_loop_counter++;
     }

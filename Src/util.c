@@ -65,10 +65,9 @@ ExtU     rtU_Right;                     /* External inputs */
 ExtY     rtY_Right;                     /* External outputs */
 //---------------
 
-uint8_t  inIdx      = 0;
 uint8_t  inIdx_prev = 0;
-InputStruct input1[INPUTS_NR] = { {0, 0, 0, PRI_INPUT1} };
-InputStruct input2[INPUTS_NR] = { {0, 0, 0, PRI_INPUT2} };
+InputStruct input1 = {0, 0, 0, PRI_INPUT1};
+InputStruct input2 = {0, 0, 0, PRI_INPUT2};
 
 int16_t  speedAvg;                      // average measured speed
 int16_t  speedAvgAbs;                   // average measured speed in absolute
@@ -79,7 +78,8 @@ uint8_t  ctrlModReqRaw = CTRL_MOD_REQ;
 uint8_t  ctrlModReq    = CTRL_MOD_REQ;  // Final control mode request 
 
 
-uint16_t VirtAddVarTab[NB_OF_VAR] = {1000};       // Dummy virtual address to avoid warnings
+uint16_t VirtAddVarTab[NB_OF_VAR] = {1000, 1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008, 1009,
+                                     1010, 1011, 1012, 1013, 1014, 1015, 1016, 1017, 1018};
 
 
 //------------------------------------------------------------------------
@@ -111,7 +111,7 @@ int16_t right_dc_curr;   // global variable for Right DC Link current
 int16_t dc_curr;         // global variable for Total DC Link current
 
 uint16_t speedBlend;  
- 
+static uint8_t brakePressed; 
 /* =========================== Initialization Functions =========================== */
 
 void BLDC_Init(void) {
@@ -168,37 +168,33 @@ void Input_Init(void)
     printf("Using the configuration from EEprom\r\n");
     EE_ReadVariable(VirtAddVarTab[1] , &readVal); rtP_Left.i_max = rtP_Right.i_max = (int16_t)readVal;
     EE_ReadVariable(VirtAddVarTab[2] , &readVal); rtP_Left.n_max = rtP_Right.n_max = (int16_t)readVal;
-    for (uint8_t i=0; i<INPUTS_NR; i++) {
-      EE_ReadVariable(VirtAddVarTab[ 3+8*i] , &readVal); input1[i].typ = (uint8_t)readVal;
-      EE_ReadVariable(VirtAddVarTab[ 4+8*i] , &readVal); input1[i].min = (int16_t)readVal;
-      EE_ReadVariable(VirtAddVarTab[ 5+8*i] , &readVal); input1[i].mid = (int16_t)readVal;
-      EE_ReadVariable(VirtAddVarTab[ 6+8*i] , &readVal); input1[i].max = (int16_t)readVal;
-      EE_ReadVariable(VirtAddVarTab[ 7+8*i] , &readVal); input2[i].typ = (uint8_t)readVal;
-      EE_ReadVariable(VirtAddVarTab[ 8+8*i] , &readVal); input2[i].min = (int16_t)readVal;
-      EE_ReadVariable(VirtAddVarTab[ 9+8*i] , &readVal); input2[i].mid = (int16_t)readVal;
-      EE_ReadVariable(VirtAddVarTab[10+8*i] , &readVal); input2[i].max = (int16_t)readVal;
+    EE_ReadVariable(VirtAddVarTab[ 3 ], &readVal); input1.typ = (uint8_t)readVal;
+    EE_ReadVariable(VirtAddVarTab[ 4 ], &readVal); input1.min = (int16_t)readVal;
+    EE_ReadVariable(VirtAddVarTab[ 5 ], &readVal); input1.mid = (int16_t)readVal;
+    EE_ReadVariable(VirtAddVarTab[ 6 ], &readVal); input1.max = (int16_t)readVal;
+    EE_ReadVariable(VirtAddVarTab[ 7 ], &readVal); input2.typ = (uint8_t)readVal;
+    EE_ReadVariable(VirtAddVarTab[ 8 ], &readVal); input2.min = (int16_t)readVal;
+    EE_ReadVariable(VirtAddVarTab[ 9 ], &readVal); input2.mid = (int16_t)readVal;
+    EE_ReadVariable(VirtAddVarTab[10 ], &readVal); input2.max = (int16_t)readVal;
       
-      printf("Limits Input1: TYP:%i MIN:%i MID:%i MAX:%i\r\nLimits Input2: TYP:%i MIN:%i MID:%i MAX:%i\r\n",
-      input1[i].typ, input1[i].min, input1[i].mid, input1[i].max,
-      input2[i].typ, input2[i].min, input2[i].mid, input2[i].max);
-    }
+    printf("Limits Input1: TYP:%i MIN:%i MID:%i MAX:%i\r\nLimits Input2: TYP:%i MIN:%i MID:%i MAX:%i\r\n",
+      input1.typ, input1.min, input1.mid, input1.max,
+      input2.typ, input2.min, input2.mid, input2.max);
   } else {
     printf("Using the configuration from config.h\r\n");
-    for (uint8_t i=0; i<INPUTS_NR; i++) {
-      if (input1[i].typDef == 3) {  // If Input type defined is 3 (auto), identify the input type based on the values from config.h
-        input1[i].typ = checkInputType(input1[i].min, input1[i].mid, input1[i].max);
+      if (input1.typDef == 3) {  // If Input type defined is 3 (auto), identify the input type based on the values from config.h
+        input1.typ = checkInputType(input1.min, input1.mid, input1.max);
       } else {
-        input1[i].typ = input1[i].typDef;
+        input1.typ = input1.typDef;
       }
-      if (input2[i].typDef == 3) {
-        input2[i].typ = checkInputType(input2[i].min, input2[i].mid, input2[i].max);
+      if (input2.typDef == 3) {
+        input2.typ = checkInputType(input2.min, input2.mid, input2.max);
       } else {
-        input2[i].typ = input2[i].typDef;
+        input2.typ = input2.typDef;
       }
       printf("Limits Input1: TYP:%i MIN:%i MID:%i MAX:%i\r\nLimits Input2: TYP:%i MIN:%i MID:%i MAX:%i\r\n",
-      input1[i].typ, input1[i].min, input1[i].mid, input1[i].max,
-      input2[i].typ, input2[i].min, input2[i].mid, input2[i].max);
-    }
+      input1.typ, input1.min, input1.mid, input1.max,
+      input2.typ, input2.min, input2.mid, input2.max);
   }
   HAL_FLASH_Lock();
 }
@@ -298,8 +294,8 @@ void adcCalibLim(void) {
 
     setInputs();
     // Inititalization: MIN = a high value, MAX = a low value
-    int32_t  input1_fixdt = input1[inIdx].raw << 16;
-    int32_t  input2_fixdt = input2[inIdx].raw << 16;
+    int32_t  input1_fixdt = input1.raw << 16;
+    int32_t  input2_fixdt = input2.raw << 16;
     int16_t  INPUT1_MIN_temp = MAX_int16_T;
     int16_t  INPUT1_MID_temp = 0;
     int16_t  INPUT1_MAX_temp = MIN_int16_T;
@@ -309,17 +305,13 @@ void adcCalibLim(void) {
     int16_t  input_margin    = 0;
     uint16_t input_cal_timeout = 0;
   
-    #ifdef CONTROL_ADC
-    if (inIdx == CONTROL_ADC) {
-      input_margin = ADC_MARGIN;
-    }
-    #endif
+    input_margin = ADC_MARGIN;
 
     // Extract MIN, MAX and MID from ADC while the power button is not pressed
     while (!HAL_GPIO_ReadPin(POWER_BTN_PORT, POWER_BTN_PIN) && input_cal_timeout++ < 4000) {   // 20 sec timeout
       setInputs();
-      filtLowPass32(input1[inIdx].raw, FILTER, &input1_fixdt);
-      filtLowPass32(input2[inIdx].raw, FILTER, &input2_fixdt);
+      filtLowPass32(input1.raw, FILTER, &input1_fixdt);
+      filtLowPass32(input2.raw, FILTER, &input2_fixdt);
       
       INPUT1_MID_temp = (int16_t)(input1_fixdt >> 16);// CLAMP(input1_fixdt >> 16, INPUT1_MIN, INPUT1_MAX);   // convert fixed-point to integer
       INPUT2_MID_temp = (int16_t)(input2_fixdt >> 16);// CLAMP(input2_fixdt >> 16, INPUT2_MIN, INPUT2_MAX);
@@ -332,7 +324,7 @@ void adcCalibLim(void) {
     printf("Input1 is ");
 
     uint8_t input1TypTemp = checkInputType(INPUT1_MIN_temp, INPUT1_MID_temp, INPUT1_MAX_temp);
-    if (input1TypTemp == input1[inIdx].typDef || input1[inIdx].typDef == 3) {  // Accept calibration only if the type is correct OR type was set to 3 (auto)
+    if (input1TypTemp == input1.typDef || input1.typDef == 3) {  // Accept calibration only if the type is correct OR type was set to 3 (auto)
       printf("..OK\r\n");
     } else {
       input1TypTemp = 0; // Disable input
@@ -340,7 +332,7 @@ void adcCalibLim(void) {
     }
     printf("Input2 is ");
     uint8_t input2TypTemp = checkInputType(INPUT2_MIN_temp, INPUT2_MID_temp, INPUT2_MAX_temp);
-    if (input2TypTemp == input2[inIdx].typDef || input2[inIdx].typDef == 3) {  // Accept calibration only if the type is correct OR type was set to 3 (auto)
+    if (input2TypTemp == input2.typDef || input2.typDef == 3) {  // Accept calibration only if the type is correct OR type was set to 3 (auto)
     printf("..OK\r\n");
     } else {
       input2TypTemp = 0; // Disable input
@@ -350,20 +342,20 @@ void adcCalibLim(void) {
 
     // At least one of the inputs is not ignored
     if (input1TypTemp != 0 || input2TypTemp != 0){
-      input1[inIdx].typ = input1TypTemp;
-      input1[inIdx].min = INPUT1_MIN_temp + input_margin;
-      input1[inIdx].mid = INPUT1_MID_temp;
-      input1[inIdx].max = INPUT1_MAX_temp - input_margin;
+      input1.typ = input1TypTemp;
+      input1.min = INPUT1_MIN_temp + input_margin;
+      input1.mid = INPUT1_MID_temp;
+      input1.max = INPUT1_MAX_temp - input_margin;
 
-      input2[inIdx].typ = input2TypTemp;
-      input2[inIdx].min = INPUT2_MIN_temp + input_margin;
-      input2[inIdx].mid = INPUT2_MID_temp;
-      input2[inIdx].max = INPUT2_MAX_temp - input_margin;
+      input2.typ = input2TypTemp;
+      input2.min = INPUT2_MIN_temp + input_margin;
+      input2.mid = INPUT2_MID_temp;
+      input2.max = INPUT2_MAX_temp - input_margin;
 
       inp_cal_valid = 1;    // Mark calibration to be saved in Flash at shutdown
       printf("Limits Input1: TYP:%i MIN:%i MID:%i MAX:%i\r\nLimits Input2: TYP:%i MIN:%i MID:%i MAX:%i\r\n",
-            input1[inIdx].typ, input1[inIdx].min, input1[inIdx].mid, input1[inIdx].max,
-            input2[inIdx].typ, input2[inIdx].min, input2[inIdx].mid, input2[inIdx].max);
+            input1.typ, input1.min, input1.mid, input1.max,
+            input2.typ, input2.min, input2.mid, input2.max);
     }else{
       printf("Both inputs cannot be ignored, calibration rejected.\r\n");
     }    
@@ -384,8 +376,8 @@ void updateCurSpdLim(void) {
 
   printf("Torque and Speed limits update started...\r\n");
 
-  int32_t  input1_fixdt = input1[inIdx].raw << 16;
-  int32_t  input2_fixdt = input2[inIdx].raw << 16;
+  int32_t  input1_fixdt = input1.raw << 16;
+  int32_t  input2_fixdt = input2.raw << 16;
   uint16_t cur_factor;    // fixdt(0,16,16)
   uint16_t spd_factor;    // fixdt(0,16,16)
   uint16_t cur_spd_timeout = 0;
@@ -394,21 +386,21 @@ void updateCurSpdLim(void) {
   // Wait for the power button press
   while (!HAL_GPIO_ReadPin(POWER_BTN_PORT, POWER_BTN_PIN) && cur_spd_timeout++ < 2000) {  // 10 sec timeout
     setInputs();
-    filtLowPass32(input1[inIdx].raw, FILTER, &input1_fixdt);
-    filtLowPass32(input2[inIdx].raw, FILTER, &input2_fixdt);
+    filtLowPass32(input1.raw, FILTER, &input1_fixdt);
+    filtLowPass32(input2.raw, FILTER, &input2_fixdt);
     HAL_Delay(5);
   }
   // Calculate scaling factors
-  cur_factor = CLAMP((input1_fixdt - (input1[inIdx].min << 16)) / (input1[inIdx].max - input1[inIdx].min), 6553, 65535);    // ADC1, MIN_cur(10%) = 1.5 A 
-  spd_factor = CLAMP((input2_fixdt - (input2[inIdx].min << 16)) / (input2[inIdx].max - input2[inIdx].min), 3276, 65535);    // ADC2, MIN_spd(5%)  = 50 rpm
+  cur_factor = CLAMP((input1_fixdt - (input1.min << 16)) / (input1.max - input1.min), 6553, 65535);    // ADC1, MIN_cur(10%) = 1.5 A 
+  spd_factor = CLAMP((input2_fixdt - (input2.min << 16)) / (input2.max - input2.min), 3276, 65535);    // ADC2, MIN_spd(5%)  = 50 rpm
       
-  if (input1[inIdx].typ != 0){
+  if (input1.typ != 0){
     // Update current limit
     rtP_Left.i_max = rtP_Right.i_max  = (int16_t)((I_MOT_MAX * A2BIT_CONV * cur_factor) >> 12);    // fixdt(0,16,16) to fixdt(1,16,4)
     cur_spd_valid   = 1;  // Mark update to be saved in Flash at shutdown
   }
 
-  if (input2[inIdx].typ != 0){
+  if (input2.typ != 0){
     // Update speed limit
     rtP_Left.n_max = rtP_Right.n_max  = (int16_t)((N_MOT_MAX * spd_factor) >> 12);                 // fixdt(0,16,16) to fixdt(1,16,4)
     cur_spd_valid  += 2;  // Mark update to be saved in Flash at shutdown
@@ -431,8 +423,8 @@ void updateCurSpdLim(void) {
 void standstillHold(void) {
   #if defined(STANDSTILL_HOLD_ENABLE) && (CTRL_TYP_SEL == FOC_CTRL) && (CTRL_MOD_REQ != SPD_MODE)
     if (!rtP_Left.b_cruiseCtrlEna) {                                  // If Stanstill in NOT Active -> try Activation
-      if (((input1[inIdx].cmd > 50 || input2[inIdx].cmd < -50) && speedAvgAbs < 30) // Check if Brake is pressed AND measured speed is small
-          || (input2[inIdx].cmd < 20 && speedAvgAbs < 5)) {           // OR Throttle is small AND measured speed is very small
+      if (((input1.cmd > 50 || input2.cmd < -50) && speedAvgAbs < 30) // Check if Brake is pressed AND measured speed is small
+          || (input2.cmd < 20 && speedAvgAbs < 5)) {           // OR Throttle is small AND measured speed is very small
         rtP_Left.n_cruiseMotTgt   = 0;
         rtP_Right.n_cruiseMotTgt  = 0;
         rtP_Left.b_cruiseCtrlEna  = 1;
@@ -441,7 +433,7 @@ void standstillHold(void) {
       } 
     }
     else {                                                            // If Stanstill is Active -> try Deactivation
-      if (input1[inIdx].cmd < 20 && input2[inIdx].cmd > 50 && !cruiseCtrlAcv) { // Check if Brake is released AND Throttle is pressed AND no Cruise Control
+      if (input1.cmd < 20 && input2.cmd > 50 && !cruiseCtrlAcv) { // Check if Brake is released AND Throttle is pressed AND no Cruise Control
         rtP_Left.b_cruiseCtrlEna  = 0;
         rtP_Right.b_cruiseCtrlEna = 0;
         standstillAcv = 0;
@@ -475,14 +467,14 @@ void electricBrake(uint16_t speedBlend, uint8_t reverseDir) {
     }
 
     // Calculate the new input2.cmd with brake component included
-    if (input2[inIdx].cmd >= 0 && input2[inIdx].cmd < ELECTRIC_BRAKE_THRES) {
-      input2[inIdx].cmd = MAX(brakeVal, ((ELECTRIC_BRAKE_THRES - input2[inIdx].cmd) * brakeVal) / ELECTRIC_BRAKE_THRES);
-    } else if (input2[inIdx].cmd >= -ELECTRIC_BRAKE_THRES && input2[inIdx].cmd < 0) {
-      input2[inIdx].cmd = MIN(brakeVal, ((ELECTRIC_BRAKE_THRES + input2[inIdx].cmd) * brakeVal) / ELECTRIC_BRAKE_THRES);
-    } else if (input2[inIdx].cmd >= ELECTRIC_BRAKE_THRES) {
-      input2[inIdx].cmd = MAX(brakeVal, ((input2[inIdx].cmd - ELECTRIC_BRAKE_THRES) * INPUT_MAX) / (INPUT_MAX - ELECTRIC_BRAKE_THRES));
+    if (input2.cmd >= 0 && input2.cmd < ELECTRIC_BRAKE_THRES) {
+      input2.cmd = MAX(brakeVal, ((ELECTRIC_BRAKE_THRES - input2.cmd) * brakeVal) / ELECTRIC_BRAKE_THRES);
+    } else if (input2.cmd >= -ELECTRIC_BRAKE_THRES && input2.cmd < 0) {
+      input2.cmd = MIN(brakeVal, ((ELECTRIC_BRAKE_THRES + input2.cmd) * brakeVal) / ELECTRIC_BRAKE_THRES);
+    } else if (input2.cmd >= ELECTRIC_BRAKE_THRES) {
+      input2.cmd = MAX(brakeVal, ((input2.cmd - ELECTRIC_BRAKE_THRES) * INPUT_MAX) / (INPUT_MAX - ELECTRIC_BRAKE_THRES));
     } else {  // when (input2.cmd < -ELECTRIC_BRAKE_THRES)
-      input2[inIdx].cmd = MIN(brakeVal, ((input2[inIdx].cmd + ELECTRIC_BRAKE_THRES) * INPUT_MIN) / (INPUT_MIN + ELECTRIC_BRAKE_THRES));
+      input2.cmd = MIN(brakeVal, ((input2.cmd + ELECTRIC_BRAKE_THRES) * INPUT_MIN) / (INPUT_MIN + ELECTRIC_BRAKE_THRES));
     }
   #endif
 }
@@ -519,11 +511,7 @@ void cruiseControl(uint8_t button) {
 int checkInputType(int16_t min, int16_t mid, int16_t max){
 
   int type = 0;  
-  #ifdef CONTROL_ADC
   int16_t threshold = 400;      // Threshold to define if values are too close
-  #else
-  int16_t threshold = 200;
-  #endif
 
   if ((min / threshold) == (max / threshold) || (mid / threshold) == (max / threshold) || min > max || mid > max) {
     type = 0;
@@ -537,12 +525,10 @@ int checkInputType(int16_t min, int16_t mid, int16_t max){
       printf("a mid-resting pot");   // it's a mid resting pot
     }
 
-    #ifdef CONTROL_ADC
     if ((min + ADC_MARGIN - ADC_PROTECT_THRESH) > 0 && (max - ADC_MARGIN + ADC_PROTECT_THRESH) < 4095) {
       printf(" AND protected");
       beepLong(2); // Indicate protection by a beep
     }
-    #endif
   }
 
   return type;
@@ -580,8 +566,8 @@ void calcInputCmd(InputStruct *in, int16_t out_min, int16_t out_max) {
  * Function to read the Input Raw values from various input devices
  */
 void setInputs(void) {
-  input1[inIdx].raw = adc_buffer.breakPadel;
-  input2[inIdx].raw = adc_buffer.throttle;
+  input1.raw = adc_buffer.breakPadel;
+  input2.raw = adc_buffer.throttle;
 }
 
  /*
@@ -590,8 +576,8 @@ void setInputs(void) {
 void handleTimeout(void) {
 
   // If input1 or Input2 is either below MIN - Threshold or above MAX + Threshold, ADC protection timeout
-  if (IN_RANGE(input1[inIdx].raw, input1[inIdx].min - ADC_PROTECT_THRESH, input1[inIdx].max + ADC_PROTECT_THRESH) &&
-    IN_RANGE(input2[inIdx].raw, input2[inIdx].min - ADC_PROTECT_THRESH, input2[inIdx].max + ADC_PROTECT_THRESH)) {
+  if (IN_RANGE(input1.raw, input1.min - ADC_PROTECT_THRESH, input1.max + ADC_PROTECT_THRESH) &&
+    IN_RANGE(input2.raw, input2.min - ADC_PROTECT_THRESH, input2.max + ADC_PROTECT_THRESH)) {
     timeoutFlgADC = 0;                            // Reset the timeout flag
     timeoutCntADC = 0;                            // Reset the timeout counter
   } else {
@@ -604,17 +590,10 @@ void handleTimeout(void) {
   // In case of timeout bring the system to a Safe State
   if (timeoutFlgADC || timeoutFlgSerial || timeoutFlgGen) {
     ctrlModReq  = OPEN_MODE;                                          // Request OPEN_MODE. This will bring the motor power to 0 in a controlled way
-    input1[inIdx].cmd  = 0;
-    input2[inIdx].cmd  = 0;
+    input1.cmd  = 0;
+    input2.cmd  = 0;
   } else {
     ctrlModReq  = ctrlModReqRaw;                                      // Follow the Mode request
-  }
-
-  // Beep in case of Input index change
-  if (inIdx && !inIdx_prev) {                                         // rising edge
-    beepShort(8);
-  } else if (!inIdx && inIdx_prev) {                                  // falling edge
-    beepShort(18);
   }
 }
 
@@ -625,7 +604,12 @@ void handleTimeout(void) {
  */
 void readCommand(void) {
     setInputs();
+    calcInputCmd(&input1, INPUT_MIN, INPUT_MAX);
+    calcInputCmd(&input2, INPUT_MIN, INPUT_MAX);  
+
     handleTimeout();
+
+    brakePressed = (uint8_t)(input1.cmd > 50);    
 }
 
 /* =========================== Poweroff Functions =========================== */
@@ -642,16 +626,14 @@ void saveConfig() {
     EE_WriteVariable(VirtAddVarTab[0] , (uint16_t)FLASH_WRITE_KEY);
     EE_WriteVariable(VirtAddVarTab[1] , (uint16_t)rtP_Left.i_max);
     EE_WriteVariable(VirtAddVarTab[2] , (uint16_t)rtP_Left.n_max);
-    for (uint8_t i=0; i<INPUTS_NR; i++) {
-      EE_WriteVariable(VirtAddVarTab[ 3+8*i] , (uint16_t)input1[i].typ);
-      EE_WriteVariable(VirtAddVarTab[ 4+8*i] , (uint16_t)input1[i].min);
-      EE_WriteVariable(VirtAddVarTab[ 5+8*i] , (uint16_t)input1[i].mid);
-      EE_WriteVariable(VirtAddVarTab[ 6+8*i] , (uint16_t)input1[i].max);
-      EE_WriteVariable(VirtAddVarTab[ 7+8*i] , (uint16_t)input2[i].typ);
-      EE_WriteVariable(VirtAddVarTab[ 8+8*i] , (uint16_t)input2[i].min);
-      EE_WriteVariable(VirtAddVarTab[ 9+8*i] , (uint16_t)input2[i].mid);
-      EE_WriteVariable(VirtAddVarTab[10+8*i] , (uint16_t)input2[i].max);
-    }
+      EE_WriteVariable(VirtAddVarTab[ 3 ], (uint16_t)input1.typ);
+      EE_WriteVariable(VirtAddVarTab[ 4 ], (uint16_t)input1.min);
+      EE_WriteVariable(VirtAddVarTab[ 5 ], (uint16_t)input1.mid);
+      EE_WriteVariable(VirtAddVarTab[ 6 ], (uint16_t)input1.max);
+      EE_WriteVariable(VirtAddVarTab[ 7 ], (uint16_t)input2.typ);
+      EE_WriteVariable(VirtAddVarTab[ 8 ], (uint16_t)input2.min);
+      EE_WriteVariable(VirtAddVarTab[ 9 ], (uint16_t)input2.mid);
+      EE_WriteVariable(VirtAddVarTab[10 ], (uint16_t)input2.max);
     HAL_FLASH_Lock();
   }
 }
@@ -914,13 +896,13 @@ void powerOn(void)
 
 void setSpeedMode(void)
 {
-    if (adc_buffer.breakPadel > input1[0].min + 50 && adc_buffer.throttle > input2[0].min + 50) {
+    if (adc_buffer.breakPadel > input1.min + 50 && adc_buffer.throttle > input2.min + 50) {
       drive_mode = 2;
       max_speed = MULTI_MODE_DRIVE_M3_MAX;
       rate = MULTI_MODE_DRIVE_M3_RATE;
       rtP_Left.n_max = rtP_Right.n_max = MULTI_MODE_M3_N_MOT_MAX << 4;
       rtP_Left.i_max = rtP_Right.i_max = (MULTI_MODE_M3_I_MOT_MAX * A2BIT_CONV) << 4;
-    } else if (adc_buffer.breakPadel > input1[0].min + 50) {
+    } else if (adc_buffer.breakPadel > input1.min + 50) {
       drive_mode = 1;
       max_speed = MULTI_MODE_DRIVE_M2_MAX;
       rate = MULTI_MODE_DRIVE_M2_RATE;
@@ -939,7 +921,7 @@ void setSpeedMode(void)
     while(HAL_GPIO_ReadPin(POWER_BTN_PORT, POWER_BTN_PIN)) { HAL_Delay(10); } 
     // Wait until triggers are released. Exit if timeout elapses (to unblock if the inputs are not calibrated)
     int iTimeout = 0;
-    while((adc_buffer.throttle + adc_buffer.breakPadel) >= (input1[0].min + input2[0].min) && iTimeout++ < 300) {
+    while((adc_buffer.throttle + adc_buffer.breakPadel) >= (input1.min + input2.min) && iTimeout++ < 300) {
       HAL_Delay(10);
     }
 }
@@ -947,15 +929,14 @@ void setSpeedMode(void)
 void testMode(void)
 {
   //printf("Drive mode %i selected: max_speed:%i acc_rate:%i \r\n", drive_mode, max_speed, rate);
-  printf("input1[0].min: %d \r\n", input1[0].min); 
-  printf("input2[0].min: %d \r\n", input2[0].min); 
-  printf("inIdx %d \r\n", inIdx);
+  printf("input1.min: %d \r\n", input1.min); 
+  printf("input2.min: %d \r\n", input2.min); 
 }
 
 void enableMotor(void)
 {
   // ####### MOTOR ENABLING: Only if the initial input is very small (for SAFETY) #######
-  if (enable == 0 && !rtY_Left.z_errCode && !rtY_Right.z_errCode && ABS(input1[inIdx].cmd) < 50 && ABS(input2[inIdx].cmd) < 50){
+  if (enable == 0 && !rtY_Left.z_errCode && !rtY_Right.z_errCode && ABS(input1.cmd) < 50 && ABS(input2.cmd) < 50){
     beepShort(6);                     // make 2 beeps indicating the motor enable
     beepShort(4); HAL_Delay(100);
     steerFixdt = speedFixdt = 0;      // reset filters
@@ -967,8 +948,8 @@ void enableMotor(void)
 void lowPassFilter(void)
 {
   // ####### LOW-PASS FILTER #######
-  rateLimiter16(input1[inIdx].cmd, rate, &steerRateFixdt);
-  rateLimiter16(input2[inIdx].cmd, rate, &speedRateFixdt);
+  rateLimiter16(input1.cmd, rate, &steerRateFixdt);
+  rateLimiter16(input2.cmd, rate, &speedRateFixdt);
   filtLowPass32(steerRateFixdt >> 4, FILTER, &steerFixdt);
   filtLowPass32(speedRateFixdt >> 4, FILTER, &speedFixdt);
   steer = (int16_t)(steerFixdt >> 16);  // convert fixed-point to integer
@@ -1006,17 +987,17 @@ void calculateSpeedBlend(void)
 
 void avoidDoublePadelDriving(void)
 {
-  if (input1[inIdx].cmd > 30) {                               // If Brake pedal (input1) is pressed, bring to 0 also the Throttle pedal (input2) to avoid "Double pedal" driving
-    input2[inIdx].cmd = (int16_t)((input2[inIdx].cmd * speedBlend) >> 15);
+  if (input1.cmd > 30) {                               // If Brake pedal (input1) is pressed, bring to 0 also the Throttle pedal (input2) to avoid "Double pedal" driving
+    input2.cmd = (int16_t)((input2.cmd * speedBlend) >> 15);
   }
 }
 
 void avoidReverseDrivingByBrakePedal(void)
 {
   if (speedAvg > 0) {                                         // Make sure the Brake pedal is opposite to the direction of motion AND it goes to 0 as we reach standstill (to avoid Reverse driving by Brake pedal) 
-    input1[inIdx].cmd = (int16_t)((-input1[inIdx].cmd * speedBlend) >> 15);
+    input1.cmd = (int16_t)((-input1.cmd * speedBlend) >> 15);
   } else {
-    input1[inIdx].cmd = (int16_t)(( input1[inIdx].cmd * speedBlend) >> 15);
+    input1.cmd = (int16_t)(( input1.cmd * speedBlend) >> 15);
   }
 }
 

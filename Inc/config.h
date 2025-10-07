@@ -96,7 +96,7 @@
  * 3. If you re-calibrate the Field Weakening please take all the safety measures! The motors can spin very fast!
 
    Inputs:
-    - input1[inIdx].cmd and input2[inIdx].cmd: normalized input values. INPUT_MIN to INPUT_MAX
+    - input1.cmd and input2.cmd: normalized input values. INPUT_MIN to INPUT_MAX
     - button1 and button2: digital input values. 0 or 1
     - adc_buffer.breakPadel and adc_buffer.throttle: unfiltered ADC values (you do not need them). 0 to 4095
    Outputs:
@@ -163,80 +163,11 @@
 // ######################### END OF DEFAULT SETTINGS ##########################
 
 
-
-// ############################## INPUT FORMAT ############################
-/* ***_INPUT: TYPE, MIN, MID, MAX, DEADBAND
- * -----------------------------------------
- * TYPE:      0:Disabled, 1:Normal Pot, 2:Middle Resting Pot, 3:Auto-detect
- * MIN:       min ADC1-value while poti at minimum-position (0 - 4095)
- * MID:       mid ADC1-value while poti at mid-position (INPUT_MIN - INPUT_MAX)
- * MAX:       max ADC2-value while poti at maximum-position (0 - 4095)
- * DEADBAND:  how much of the center position is considered 'center' (100 = values -100 to 100 are considered 0)
- * 
- * Dual-inputs
- * PRI_INPUT: Primary   Input. These limits will be used for the input with priority 0
- * AUX_INPUT: Auxiliary Input. These limits will be used for the input with priority 1
- * -----------------------------------------
-*/
- // ############################## END OF INPUT FORMAT ############################
-
-
-
-// ############################## CRUISE CONTROL SETTINGS ############################
-/* Cruise Control info:
- * enable CRUISE_CONTROL_SUPPORT and (SUPPORT_BUTTONS_LEFT or SUPPORT_BUTTONS_RIGHT depending on which cable is the button installed)
- * can be activated/deactivated by pressing button1 (Blue cable) to GND
- * when activated, it maintains the current speed by switching to SPD_MODE. Acceleration is still possible via the input request, but when released it resumes to previous set speed.
- * when deactivated, it returns to previous control MODE and follows the input request.
-*/
-// #define CRUISE_CONTROL_SUPPORT
-// #define SUPPORT_BUTTONS_LEFT              // Use button1 (Blue Left cable)  to activate/deactivate Cruise Control
-// #define SUPPORT_BUTTONS_RIGHT             // Use button1 (Blue Right cable) to activate/deactivate Cruise Control
-
-// ######################### END OF CRUISE CONTROL SETTINGS ##########################
-
-
-
-// ############################### DEBUG SERIAL ###############################
-/* Connect GND and RX of a 3.3v uart-usb adapter to the left (USART2) or right sensor board cable (USART3)
- * Be careful not to use the red wire of the cable. 15v will destroy everything.
- * If you are using VARIANT_NUNCHUK, disable it temporarily.
- * enable DEBUG_SERIAL_USART3 or DEBUG_SERIAL_USART2
- *
- *
- * DEBUG ASCII output is:
- * // "in1:345 in2:1337 cmdL:0 cmdR:0 BatADC:0 BatV:0 TempADC:0 Temp:0\r\n"
- *
- * in1:     (int16_t)input1[inIdx].raw);                                        raw input1: ADC1, UART, PWM, PPM, iBUS
- * in2:     (int16_t)input2[inIdx].raw);                                        raw input2: ADC2, UART, PWM, PPM, iBUS
- * cmdL:    (int16_t)cmdL);                                                     output command Left: [-1000, 1000]
- * cmdR:    (int16_t)cmdR);                                                     output command Right: [-1000, 1000]
- * BatADC:  (int16_t)adc_buffer.batt1);                                         Battery adc-value measured by mainboard
- * BatV:    (int16_t)(batVoltage * BAT_CALIB_REAL_VOLTAGE / BAT_CALIB_ADC));    Battery calibrated voltage multiplied by 100 for verifying battery voltage calibration
- * TempADC: (int16_t)board_temp_adcFilt);                                       for board temperature calibration
- * Temp:    (int16_t)board_temp_deg_c);                                         Temperature in celcius for verifying board temperature calibration
- *
-*/
-
-// #define DEBUG_SERIAL_USART2          // left sensor board cable, disable if ADC or PPM is used!
-// #define DEBUG_SERIAL_USART3          // right sensor board cable, disable if I2C (nunchuk or lcd) is used!
-// #define DEBUG_SERIAL_PROTOCOL        // uncomment this to send user commands to the board, change parameters and print specific signals (see comms.c for the user commands)
-// ########################### END OF DEBUG SERIAL ############################
-
-
-
-// ############################### DEBUG LCD ###############################
-// #define DEBUG_I2C_LCD                // standard 16x2 or larger text-lcd via i2c-converter on right sensor board cable
-// ########################### END OF DEBUG LCD ############################
-
-
-
 // ############################ VARIANT_HOVERCAR SETTINGS ############################
 #ifdef VARIANT_HOVERCAR
   #define FLASH_WRITE_KEY         0x1107  // Flash memory writing key. Change this key to ignore the input calibrations from the flash memory and use the ones in config.h
   #undef  CTRL_MOD_REQ
   #define CTRL_MOD_REQ            VLT_MODE  // HOVERCAR works best in TORQUE Mode. VOLTAGE mode is preffered when freewheeling is not desired when throttle is released.
-  #define CONTROL_ADC             0         // use ADC as input. Number indicates priority for dual-input. Disable CONTROL_SERIAL_USART2, FEEDBACK_SERIAL_USART2, DEBUG_SERIAL_USART2!
   #define SIDEBOARD_SERIAL_USART3 1         // Rx from right sensor board: to use photosensors as buttons. Number indicates priority for dual-input. Comment-out if sideboard is not used!
   #define FEEDBACK_SERIAL_USART3            // Tx to   right sensor board: for LED battery indication. Comment-out if sideboard is not used!
 
@@ -305,11 +236,6 @@
 #endif
 #ifndef STEER_COEFFICIENT
   #define STEER_COEFFICIENT DEFAULT_STEER_COEFFICIENT
-#endif
-#if defined(PRI_INPUT1) && defined(PRI_INPUT2) && defined(AUX_INPUT1) && defined(AUX_INPUT2)
-  #define INPUTS_NR               2
-#else
-  #define INPUTS_NR               1
 #endif
 // ########################### END OF APPLY DEFAULT SETTING ############################
 
