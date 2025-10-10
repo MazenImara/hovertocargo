@@ -32,7 +32,6 @@ extern uint8_t enable;                  // global variable for motor enable
 
 
 extern volatile uint32_t timeoutCntGen; // global counter for general timeout counter
-extern volatile uint8_t  timeoutFlgGen; // global flag for general timeout counter
 extern volatile uint32_t main_loop_counter;
 
 int16_t cmdL; 
@@ -295,7 +294,7 @@ void adcCalibLim(void) {
 
     printf("Input calibration started...\r\n");
 
-    setInputs();
+    setRawInputs();
     // Inititalization: MIN = a high value, MAX = a low value
     int32_t  input1_fixdt = input1.raw << 16;
     int32_t  input2_fixdt = input2.raw << 16;
@@ -312,7 +311,7 @@ void adcCalibLim(void) {
 
     // Extract MIN, MAX and MID from ADC while the power button is not pressed
     while (!HAL_GPIO_ReadPin(POWER_BTN_PORT, POWER_BTN_PIN) && input_cal_timeout++ < 4000) {   // 20 sec timeout
-      setInputs();
+      setRawInputs();
       filtLowPass32(input1.raw, FILTER, &input1_fixdt);
       filtLowPass32(input2.raw, FILTER, &input2_fixdt);
       
@@ -388,7 +387,7 @@ void updateCurSpdLim(void) {
 
   // Wait for the power button press
   while (!HAL_GPIO_ReadPin(POWER_BTN_PORT, POWER_BTN_PIN) && cur_spd_timeout++ < 2000) {  // 10 sec timeout
-    setInputs();
+    setRawInputs();
     filtLowPass32(input1.raw, FILTER, &input1_fixdt);
     filtLowPass32(input2.raw, FILTER, &input2_fixdt);
     HAL_Delay(5);
@@ -568,7 +567,7 @@ void calcInputCmd(InputStruct *in, int16_t out_min, int16_t out_max) {
  /*
  * Function to read the Input Raw values from various input devices
  */
-void setInputs(void) {
+void setRawInputs(void) {
   input1.raw = adc_buffer.breakPadel;
   input2.raw = adc_buffer.throttle;
 }
@@ -591,7 +590,7 @@ void handleTimeout(void) {
   }
 
   // In case of timeout bring the system to a Safe State
-  if (timeoutFlgADC || timeoutFlgSerial || timeoutFlgGen) {
+  if (timeoutFlgADC || timeoutFlgSerial) {
     ctrlModReq  = OPEN_MODE;                                          // Request OPEN_MODE. This will bring the motor power to 0 in a controlled way
     input1.cmd  = 0;
     input2.cmd  = 0;
@@ -606,7 +605,7 @@ void handleTimeout(void) {
  * - MIN/MAX limitations and deadband
  */
 void readCommand(void) {
-    setInputs();
+    setRawInputs();
     calcInputCmd(&input1, INPUT_MIN, INPUT_MAX);
     calcInputCmd(&input2, INPUT_MIN, INPUT_MAX);
 
@@ -862,8 +861,6 @@ void isError(void)
     beepCount(2, 24, 1);
   } else if (timeoutFlgSerial) {                                                                    // 3 beeps (low pitch): Serial timeout
     beepCount(3, 24, 1);
-  } else if (timeoutFlgGen) {                                                                       // 4 beeps (low pitch): General timeout (PPM, PWM, Nunchuk)
-    beepCount(4, 24, 1);
   } else if (TEMP_WARNING_ENABLE && getTemperature() >= TEMP_WARNING) {                             // 5 beeps (low pitch): Mainboard temperature warning
     beepCount(5, 24, 1);
   } else if (BAT_LVL1_ENABLE && batVoltage < BAT_LVL1) {                                            // 1 beep fast (medium pitch): Low bat 1
@@ -1038,6 +1035,12 @@ void checkMaxSpeed(void)
 
 void setOutputs(void)
 {
+  if (printCounter > printDelay)
+  {
+    printf("cmdL %d\r\n", cmdL);
+    printf("cmdR %d\r\n", cmdR);
+  }
+  
   // ####### SET OUTPUTS (if the target change is less than +/- 100) #######
   #ifdef INVERT_R_DIRECTION
     pwmr = cmdR;

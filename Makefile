@@ -32,20 +32,17 @@ Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_gpio.c \
 Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_rcc_ex.c \
 Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal.c \
 Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_adc.c \
-Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_uart.c \
-Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_i2c.c \
 Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_dma.c \
+Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_usart.c \
 Src/system_stm32f1xx.c \
 Src/setup.c \
-Src/control.c \
 Src/util.c \
 Src/main.c \
 Src/bldc.c \
 Src/eeprom.c \
-Src/hd44780.c \
-Src/pcf8574.c \
 Src/stm32f1xx_it.c \
 Src/BLDC_controller_data.c \
+Src/retarget.c \
 Src/BLDC_controller.c
 
 # ASM sources
@@ -115,7 +112,7 @@ endif
 CFLAGS += -MMD -MP -MF"$(@:%.o=%.d)" -MT"$(@:%.o=%.d)"
 
 # Choose variant from env var
-# make -e VARIANT=VARIANT_ADC
+# make -e VARIANT=VARIANT_HOVERCAR
 
 ifneq ($(VARIANT), )
 CFLAGS += -D $(VARIANT)

@@ -56,7 +56,7 @@ int  checkInputType(int16_t min, int16_t mid, int16_t max);
 
 // Input Functions
 void calcInputCmd(InputStruct *in, int16_t out_min, int16_t out_max);
-void setInputs(void);
+void setRawInputs(void);
 void handleTimeout(void);
 void readCommand(void);
 
